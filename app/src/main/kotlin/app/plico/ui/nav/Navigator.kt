@@ -22,6 +22,13 @@ class Navigator : ViewModel() {
 
     val current: Route? get() = stack.lastOrNull()
 
+    /**
+     * Counts every change of the stack. A result that comes late (a server draft that is ready) opens its screen
+     * only when the count did not change since the tap, so it cannot cover a screen that the user opened since.
+     */
+    var moves = 0
+        private set
+
     /** True after [back] on the last route: the activity should finish. */
     var finished by mutableStateOf(false)
         private set
@@ -33,17 +40,20 @@ class Navigator : ViewModel() {
 
     /** Opens [route]. When it is in the stack already, goes back to it instead. */
     fun go(route: Route) {
+        moves++
         val index = stack.indexOf(route)
         if (index < 0) stack += route else stack.removeRange(index + 1, stack.size)
     }
 
     /** Closes the top screen; on the last one, sets [finished]. */
     fun back() {
+        moves++
         if (stack.size > 1) stack.removeAt(stack.lastIndex) else finished = true
     }
 
     /** Makes [route] the only screen, e.g. the mailbox after setup. */
     fun reset(route: Route) {
+        moves++
         stack.clear()
         stack += route
     }

@@ -37,9 +37,11 @@ import app.plico.ui.nav.Route
 import app.plico.ui.setup.OAuthResume
 import app.plico.ui.theme.PlicoTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The only activity (singleTop). It opens Setup or the unified inbox, routes entry intents (DESIGN §9,
@@ -66,8 +68,8 @@ class MainActivity : ComponentActivity() {
         val oldScreens = savedInstanceState != null && nav.backStack.isEmpty()
         // After a configuration change or process death this intent was handled already.
         val entry = if (savedInstanceState == null) Entry.of(intent) else null
-        // A share that starts the activity is the first route: the splash stays during the copy, so the inbox
-        // does not show first, and Back returns to the sharing app.
+        // A share that starts the activity is the first route: the splash stays during the copy (at most
+        // SHARE_SPLASH_MS), so the inbox does not show first, and Back returns to the sharing app.
         val share = intent.takeIf { entry == Entry.Compose }
         nav.start(app, share, share?.let { unreadable(it, initialCaller) }.orEmpty())
         if (entry != null && share == null) nav.open(app, entry, intent)
@@ -154,12 +156,26 @@ class MainActivity : ComponentActivity() {
 /** The first route: the draft from [share] without the [denied] URIs, else Setup without accounts, else the inbox. */
 private fun Navigator.start(app: PlicoApp, share: Intent?, denied: Set<Uri>) = startWith {
     share?.let { s ->
-        val draftId = ComposeIntents.draftFromIntent(app, s, denied)
-        if (draftId != null) return@startWith Route.Compose(draftId, fresh = ComposeIntents.isMailto(s.action))
+        val fresh = ComposeIntents.isMailto(s.action)
+        val draft = viewModelScope.async { ComposeIntents.draftFromIntent(app, s, denied) }
+        // A provider read has no deadline: a slow or stalled one must not hold the splash. After the limit the
+        // inbox shows, and Compose opens when the copy ends, as for a share while the app runs.
+        if (withTimeoutOrNull(SHARE_SPLASH_MS) { draft.join() } != null) {
+            draft.await()?.let { return@startWith Route.Compose(it, fresh) }
+        } else {
+            viewModelScope.launch {
+                val draftId = draft.await() ?: return@launch
+                snapshotFlow { backStack.isNotEmpty() }.first { it }
+                go(Route.Compose(draftId, fresh))
+            }
+        }
     }
     val empty = withContext(Dispatchers.IO) { app.accounts.all().isEmpty() }
     if (empty) Route.Setup else Route.Mailbox(MailView.Unified)
 }
+
+/** The longest time the splash waits for the files of a share that starts the app (DESIGN §11.6). */
+private const val SHARE_SPLASH_MS = 3_000L
 
 /** Acts on a trusted [entry] once the first route is set. A share does not copy the [denied] URIs. */
 private fun Navigator.open(app: PlicoApp, entry: Entry, intent: Intent, denied: Set<Uri> = emptySet()) {

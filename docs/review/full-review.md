@@ -103,9 +103,9 @@ FIX: `class` is allowed. `id` is not. The base CSS has no class rule. Check some
 PROBLEM: An Undo snackbar is lost when the user opens another folder from the drawer in its 4 s.
 REASON: The shared Undo notice cannot carry the plural text without a larger change.
 
-## FR17 [minor] [open] MailboxViewModel Open event
+## FR17 [minor] [fixed] MailboxViewModel Open event
 PROBLEM: An Open event can wait in the channel and open Compose later, with no tap.
-REASON: The activity is made again on rotation, so a cancel on dispose would stop a load that the user waits for.
+FIX (0.2.14): `Navigator.moves` counts each change of the back stack. A server draft opens only when the count did not change since the tap (FR63). A cancel on dispose was not used: the activity is made again on rotation.
 
 ## FR18 [minor] [fixed] FolderPicker
 PROBLEM: A second tap while the sheet closed moved or applied twice.
@@ -203,3 +203,67 @@ PROBLEM: `onServiceStarted` makes some binder calls on the main thread. To move 
 ## FR50 [minor] [declined] baseline profile for app code
 ## FR51 [minor] [declined] note about the Google grant when a device account is removed
 ## FR52 [minor] [declined] features from the panel: show as plain text, Lock now, trusted-senders list, blocked tracker hosts, tap the avatar to select, has-attachment filter
+
+## Second review (after 0.2.13)
+Lens: the full app at 0.2.13, in 8 areas (app lock, shares and send, message rendering, sign-in, `:mail`, push and notify, sync and data, mailbox list). 53 findings (1 MEDIUM, 52 LOW) and 5 that the second reviewer refuted. Each was checked again against the code: 15 are fixed in 0.2.14, the others are not changed. JVM unit tests, lint, the debug build and the release build pass. No device test was made.
+
+## FR53 [minor] [fixed] §11.6 share at start
+PROBLEM: A share that starts the app kept the splash until all files were copied. A slow or stalled provider kept it open with no limit.
+FIX: The splash waits at most 3 s (`SHARE_SPLASH_MS`). Then the inbox shows, and Compose opens when the copy ends.
+
+## FR54 [minor] [fixed] §12 LockScreen
+PROBLEM: With large text, the Unlock button could go below the window.
+FIX: The lock screen content scrolls.
+
+## FR55 [minor] [fixed] §4 SmtpClient.quit
+PROBLEM: QUIT waited up to 60 s for 221, before the send was recorded.
+FIX: QUIT waits 5 s, as IMAP LOGOUT (`SmtpClientTest`).
+
+## FR56 [minor] [fixed] §7.5 Sender.failInterrupted
+PROBLEM: A failed start-up recovery was marked as done, so drafts stayed in SENDING until the next process.
+FIX: It is marked as done only after its transaction commits.
+
+## FR57 [minor] [fixed] §9 Notifier.postNew
+PROBLEM: A new-mail post that read the account before its removal could show the notifications again after the removal.
+FIX: The post checks the account again under the notifier lock.
+
+## FR58 [minor] [fixed] §9 Notifier start
+PROBLEM: Notifications that a process restored were checked against the database only when content was hidden, so a removed account's mail could stay.
+FIX: At start, each restored account gets one silent update.
+
+## FR59 [minor] [fixed] §11 RemoteFetcher.Budget
+PROBLEM: After the 20 MB budget was spent, each image still opened a connection and sent a request.
+FIX: No request starts when the budget is spent (`HostRulesTest`).
+
+## FR60 [minor] [fixed] §7.1 AccountSession.cycle
+PROBLEM: A cycle that failed during the full sweep lost the foreground or refresh request for that sweep.
+FIX: A sweep stays due until it runs to its end.
+
+## FR61 [minor] [fixed] §7.7 AccountSession.runRequests
+PROBLEM: A cancel just after a server search left the queue did not close the connection, so the search still ran.
+FIX: The request records its connection before the cancel check.
+
+## FR62 [minor] [fixed] §8.3 AccountSession.connect
+PROBLEM: When the IDLE setting update failed after login, the logged-in connection stayed open.
+FIX: The update is inside the block that closes the client on a failure.
+
+## FR63 [minor] [fixed] MailboxScreen draft open
+PROBLEM: A server draft that was ready after the user opened another screen opened Compose over it, or when the user came back.
+FIX: See FR17 (`NavigatorTest`).
+
+## FR64 [minor] [fixed] MailboxScreen search
+PROBLEM: A new search query kept the scroll position of the old results.
+FIX: The list goes to the top when the shown view changes.
+
+## FR65 [minor] [fixed] MessageRow bidi
+PROBLEM: The snippet, and the recipient names and subject of a local draft, showed bidi controls of the sender as they are.
+FIX: `revealBidi` and `revealName`, as for the subject and the sender.
+
+## Not changed in the second review
+- Intentional and documented: SMTPUTF8 local part, MHTML as `message/rfc822`, a 3xx unsubscribe reply, a link text that names the real site, the expunge in Trash and Spam, the fallback move that can copy twice.
+- No real effect: the IMAP reader value count (bounded by the line limit), a denied background start, a blocked or missed network callback, CSS comments in the pixel check, the attachment prune race.
+- A redesign is necessary: the process-death cases of shares, attachments and fresh drafts (FR47), the attachment save after process death, the OAuth result after process death, Undo across folders (FR16), cursor paging, selection pruning, a session during account removal.
+- The fix is worse than the problem, or a server must break the RFC: an incomplete FETCH, UIDVALIDITY 0, an unbounded LIST, BYE "expired", a request queued when the worker stops.
+- Small gain: the body size scan, the Sent copy build (FR6), the CID scan, a long attachment name, the image request count, the Date header parse, the COPYUID split, no-snippet ids, binder reads at push start (FR49), the Starred index (FR46), a lost refresh kick, a server search in the debounce, a live region on banners.
+- DNS to a private address: no small safe fix. Only HTTPS on port 443 with the system certificate check is allowed, and Android 17 blocks LAN connections. A socket wrapper breaks users behind a proxy.
+- COMPRESS over TLS: theoretical. The fix removes compression.

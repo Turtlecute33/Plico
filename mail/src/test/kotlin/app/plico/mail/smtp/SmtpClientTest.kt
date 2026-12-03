@@ -884,6 +884,15 @@ class SmtpClientTest {
         stream.assertDone()
     }
 
+    @Test
+    fun `quit waits only a short time for the reply`() {
+        val stream = ScriptedStream(c("QUIT"), s("221 2.0.0 Bye"))
+        client(stream).quit()
+        assertEquals(listOf(5_000), stream.timeoutsAtRead)
+        assertTrue(stream.closed)
+        stream.assertDone()
+    }
+
     @Test(timeout = 30_000)
     fun `connect opens TLS, reads the greeting and sends EHLO`() {
         TlsServer("localhost") { socket ->

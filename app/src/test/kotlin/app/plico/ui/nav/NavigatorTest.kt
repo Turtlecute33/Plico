@@ -30,6 +30,16 @@ class NavigatorTest {
     private fun nav(vararg routes: Route) = Navigator().apply { routes.forEach(::go) }
 
     @Test
+    fun movesCountsEveryChange() {
+        val nav = nav(inbox)
+        nav.go(Route.Message(1))
+        nav.back()
+        nav.replaceTop(Route.Setup)
+        nav.reset(inbox)
+        assertEquals(5, nav.moves)
+    }
+
+    @Test
     fun startsEmpty() {
         val nav = Navigator()
         assertTrue(nav.backStack.isEmpty())

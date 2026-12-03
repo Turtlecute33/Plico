@@ -108,6 +108,9 @@ class Notifier(private val app: PlicoApp) {
         val items = messageIds.filter { it in live }.mapNotNull { rows[it] }.map { Item(it.id, accountId, it.date) }
         if (items.isEmpty()) return
         synchronized(lock) {
+            // Removal cancels the account's notifications under this lock after its purge: a post that read the
+            // account before the purge must not show them again.
+            if (app.accounts.get(accountId) == null) return
             startLocked()
             val now = SystemClock.elapsedRealtime()
             reconcileLocked(accountId, now)
@@ -229,7 +232,9 @@ class Notifier(private val app: PlicoApp) {
         hidden = hideContent()
         restoreLocked()
         // Notifications of an earlier process may show content that is hidden now (DESIGN §9): post them again.
-        if (hidden) book.accounts().forEach { schedule(it, rerender = true) }
+        // Check them against the database also when content shows: that process can have ended after an account
+        // purge or a mail change, before its update ran.
+        book.accounts().forEach { schedule(it, rerender = hidden) }
         scope.launch {
             app.db.changes.collect { tables ->
                 if (Tables.MESSAGE in tables || Tables.MESSAGE_FOLDER in tables) {

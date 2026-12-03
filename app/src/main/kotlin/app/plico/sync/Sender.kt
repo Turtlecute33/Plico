@@ -53,8 +53,10 @@ object Sender {
      * the drafts it failed, as (draft id, account id), once per process: the caller tells the user.
      */
     internal fun failInterrupted(store: OpStore): List<Pair<Long, Long>> = synchronized(checked) {
-        if (!checked.add(store.db)) return@synchronized emptyList()
+        if (store.db in checked) return@synchronized emptyList()
         val failed = store.drafts.failInterrupted(store.text(R.string.data_error_may_have_been_sent))
+        // Only after the commit: when the update fails, the next run tries it again before its first claim.
+        checked += store.db
         // A process that died between the sent transaction and its cleanup left the row: its Message-ID would
         // hide the sent message from every list (protocol PS7).
         store.drafts.sentIds().forEach { cleanup(store, it) }

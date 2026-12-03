@@ -36,6 +36,9 @@ object RemoteFetcher {
         private val left = AtomicLong(maxBytes)
 
         internal fun spend(bytes: Int): Boolean = left.addAndGet(-bytes.toLong()) >= 0
+
+        /** True when no byte is left: a new request could only fail after it reached the server. */
+        internal fun spent(): Boolean = left.get() <= 0
     }
 
     /** A fetched resource; [mimeType] is the server's Content-Type without parameters. */
@@ -83,6 +86,7 @@ object RemoteFetcher {
             return Fetched.Failed
         }
         try {
+            if (budget?.spent() == true) return Fetched.Failed
             var target = allowed(HostRules.fetchable(request.url, request.blockTrackers), request)
                 ?: return Fetched.Failed
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(request.totalMs)

@@ -9,6 +9,8 @@ import android.os.CancellationSignal
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,9 +51,11 @@ fun LockScreen(onUnlocked: () -> Unit, modifier: Modifier = Modifier) {
         EmptyState(
             icon = Icons.Lock,
             title = stringResource(R.string.ui_lock_title),
+            // Scrolls when large text makes the content taller than the window, so the button stays reachable.
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding(),
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState()),
             message = if (prompt.available) prompt.error else stringResource(R.string.ui_lock_no_screen_lock),
             actionLabel = stringResource(if (prompt.available) R.string.ui_lock_unlock else R.string.ui_lock_set_screen_lock),
             onAction = { if (prompt.available) prompt.show() else SystemPages.screenLock(activity) },

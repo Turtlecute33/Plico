@@ -509,15 +509,16 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
             if (ProviderTable.needsId(account.servers.imap.host)) client.id(AccountProbe.MINIMAL_ID)
             client.compress()
             if ("CONDSTORE" in client.caps && "ENABLE" in client.caps) client.enable("CONDSTORE")
+            // A server without IDLE polls (DESIGN §8.3); the push engine reads the stored value and sets the mode.
+            // In the try: until connection holds the client, a failure here must close it.
+            val idle = "IDLE" in client.caps
+            if (idle != account.idle) {
+                app.accounts.setIdle(accountId, idle)
+                app.push.onAccountsChanged()
+            }
         } catch (e: Throwable) {
             client.close()
             throw e
-        }
-        // A server without IDLE polls (DESIGN §8.3); the push engine reads the stored value and sets the mode.
-        val idle = "IDLE" in client.caps
-        if (idle != account.idle) {
-            app.accounts.setIdle(accountId, idle)
-            app.push.onAccountsChanged()
         }
         val ctx = SyncContext(app, account, client, credentials, this)
         connection = Connection(client, ctx, credentials, network.handle, network.key)
@@ -542,6 +543,10 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
             trigger, account.isGmail, now, lastListAt, lastSweepAt, lastFlagsAt, relist,
             unmetered = host.network()?.unmeteredWifi == true, appVisible = visible,
         )
+        // takeTriggers consumed the request: a sweep that does not run to its end stays due, as a failed LIST does,
+        // so the next connection runs it again.
+        if (plan.fullSweep) lastSweepAt = null
+        if (plan.fullFlags) lastFlagsAt = null
         val sync = c.ctx.sync
         val report = SyncReport()
         // The lock stays held after the steps: only the blocking read of IDLE or the wait for work releases it,
@@ -629,9 +634,13 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
     private suspend fun runRequests(c: Connection) {
         while (true) {
             val request = requests.poll() ?: return
-            if (request.result.isCompleted) continue
-            wakeLock.renew()
+            // Set before the check: a cancel after the check then sees the connection and closes it (closeOnCancel).
             request.running = c
+            if (request.result.isCompleted) {
+                request.running = null
+                continue
+            }
+            wakeLock.renew()
             try {
                 request.run(c.ctx)
             } catch (e: CancellationException) {

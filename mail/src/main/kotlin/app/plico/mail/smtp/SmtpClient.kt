@@ -175,9 +175,13 @@ class SmtpClient(
         return address.substring(0, at + 1) + ascii
     }
 
-    /** Sends QUIT, waits for 221 and closes. Errors are ignored. */
+    /**
+     * Sends QUIT, waits for 221 and closes. Errors are ignored. The answer gets [QUIT_TIMEOUT_MS], not the normal
+     * read timeout: a socket that died quietly must not hold the caller (and the recorded send) for a minute.
+     */
     fun quit() {
         try {
+            stream.readTimeoutMs = QUIT_TIMEOUT_MS
             command("QUIT")
         } catch (_: IOException) {
         } finally {
@@ -315,6 +319,7 @@ class SmtpClient(
 
     companion object {
         private const val FINAL_REPLY_TIMEOUT_MS = 600_000
+        private const val QUIT_TIMEOUT_MS = 5_000
         private const val EHLO = "EHLO [127.0.0.1]"
         private const val SASL_RESPONSE = "<sasl response>"
 

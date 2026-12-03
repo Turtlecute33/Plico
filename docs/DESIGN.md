@@ -1523,7 +1523,8 @@ redirects, a blocked hop).
   (provider limit). A URI that the sending app cannot read itself is not copied
   (`ComponentCaller.checkContentUriPermission`), so that no app gets a file through Plico's own grants.
 - A share that starts the app is the first screen: the splash stays during the copy, and Back returns to the
-  sharing app.
+  sharing app. The splash waits at most 3 s: after that the inbox shows, and Compose opens when the copy ends
+  (a slow or stalled provider must not hold the splash).
 - `mailto:` (SENDTO, and VIEW + BROWSABLE): parse only `to cc bcc subject body` (RFC 6068); prefilled Cc/Bcc
   rows are shown expanded.
 - External intents can only open Compose. The app lock covers every entry.

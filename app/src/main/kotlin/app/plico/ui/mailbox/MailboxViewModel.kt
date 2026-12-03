@@ -72,7 +72,8 @@ internal sealed interface MailboxEvent {
     /** [count] messages changed; [undo] adds an Undo button until the change runs; [since] is the action's start. */
     data class Done(@param:PluralsRes val text: Int, val count: Int, val undo: Undo?, val since: Long) : MailboxEvent
     data class Failed(val error: ErrorText) : MailboxEvent
-    data class Open(val route: Route) : MailboxEvent
+    /** [moves]: [app.plico.ui.nav.Navigator.moves] at the tap; the screen opens [route] only if it is the same. */
+    data class Open(val route: Route, val moves: Int? = null) : MailboxEvent
 }
 
 /** "Search on server" (DESIGN §7.7). */
@@ -388,7 +389,7 @@ internal class MailboxViewModel(private val app: PlicoApp, route: MailView) : Vi
     fun compose() = open { Route.Compose(app.mail.newDraft(scopeIds().first), fresh = true) }
 
     /** A server draft row: copy it into a local draft, then edit (DESIGN §7.6). May wait for the body and files. */
-    fun editServerDraft(messageId: Long) = open { Route.Compose(app.mail.editServerDraft(messageId)) }
+    fun editServerDraft(messageId: Long, moves: Int) = open(moves) { Route.Compose(app.mail.editServerDraft(messageId)) }
 
     fun retrySend(draftId: Long) = io { app.mail.retrySend(draftId) }
     fun setNotify(folderId: Long, notify: Boolean) = io { app.mail.setFolderNotify(folderId, notify) }
@@ -412,8 +413,8 @@ internal class MailboxViewModel(private val app: PlicoApp, route: MailView) : Vi
     }
 
     /** Prepares a draft, one at a time ([opening]), and opens it. */
-    private fun open(route: suspend () -> Route) {
-        opener.run { withContext(Dispatchers.IO) { catching { _events.send(MailboxEvent.Open(route())) } } }
+    private fun open(moves: Int? = null, route: suspend () -> Route) {
+        opener.run { withContext(Dispatchers.IO) { catching { _events.send(MailboxEvent.Open(route(), moves)) } } }
     }
 
     private fun io(block: suspend () -> Unit) {

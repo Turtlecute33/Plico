@@ -301,7 +301,7 @@ private fun RowContent(
                         )
                         if (row.snippet.isNotBlank()) {
                             Text(
-                                text = row.snippet,
+                                text = revealBidi(row.snippet),
                                 color = scheme.onSurfaceVariant,
                                 style = type.bodyMedium,
                                 maxLines = 2,
@@ -355,7 +355,7 @@ internal fun LocalDraftRow(
     val type = MaterialTheme.typography
     val recipients = remember(draft.toList) {
         runCatching { Addresses.parseList(draft.toList) }.getOrDefault(emptyList())
-            .joinToString(", ") { it.name?.takeIf(String::isNotBlank) ?: it.email }
+            .joinToString(", ") { it.name?.takeIf(String::isNotBlank)?.let(::revealName) ?: it.email }
     }
     Row(
         modifier = modifier
@@ -393,7 +393,7 @@ internal fun LocalDraftRow(
                 )
             }
             Text(
-                text = draft.subject.ifBlank { stringResource(R.string.ui_no_subject) },
+                text = revealBidi(draft.subject).ifBlank { stringResource(R.string.ui_no_subject) },
                 style = type.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

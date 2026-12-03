@@ -94,4 +94,18 @@ class HostRulesTest {
         assertTrue(budget.slots.tryAcquire())
         assertFalse(budget.slots.tryAcquire())
     }
+
+    @Test
+    fun spentBudgetMakesNoRequest() {
+        val budget = RemoteFetcher.Budget(maxBytes = 10, parallel = 1)
+        assertFalse(budget.spent())
+        assertTrue(budget.spend(10))
+        assertTrue(budget.spent())
+        var asked = false
+        val request = RemoteFetcher.Request("https://img.example/a.png", "image/*", 100, type = { true }, hop = { asked = true; true })
+        assertEquals(RemoteFetcher.Fetched.Failed, RemoteFetcher.fetch(request, budget))
+        assertFalse(asked)
+        // The slot is free again.
+        assertTrue(budget.slots.tryAcquire())
+    }
 }

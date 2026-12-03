@@ -93,6 +93,7 @@ import app.plico.ui.nav.Navigator
 import app.plico.ui.nav.Route
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -229,7 +230,7 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
     }
 
     fun open(row: MessageSummary) {
-        if (infos[row.id]?.place == Place.DRAFTS) vm.editServerDraft(row.id) else nav.go(Route.Message(row.id))
+        if (infos[row.id]?.place == Place.DRAFTS) vm.editServerDraft(row.id, nav.moves) else nav.go(Route.Message(row.id))
     }
 
     fun endSearch() {
@@ -250,7 +251,8 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
     LaunchedEffect(vm) {
         vm.events.collect { event ->
             when (event) {
-                is MailboxEvent.Open -> nav.go(event.route)
+                // A draft that is ready after the user moved on stays in Drafts (a local copy) and does not open.
+                is MailboxEvent.Open -> if (event.moves == null || event.moves == nav.moves) nav.go(event.route)
                 is MailboxEvent.Done -> notify(
                     text = resources.getQuantityString(event.text, event.count, event.count),
                     undo = event.undo?.let { undo -> { vm.undo(undo) } },
@@ -273,6 +275,9 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
         snapshotFlow { searchBar.targetValue == SearchBarValue.Expanded }.collect(vm::followSearchBar)
     }
     LaunchedEffect(messages) { messages?.let { list -> vm.pruneSelection(list.map { it.id }) } }
+    // A new query starts at its first hit; else the list keeps the scroll position of the old results. Not for the
+    // first value: a return from a message or a rotation keeps the saved position.
+    LaunchedEffect(listState) { snapshotFlow { listView }.drop(1).collect { listState.requestScrollToItem(0) } }
     LaunchedEffect(listState, rows.size) {
         snapshotFlow {
             val info = listState.layoutInfo
