@@ -128,14 +128,14 @@ class MailboxFoldersTest {
     fun firstSyncIsPendingUntilTheMainMailboxHasHeaders() {
         val accounts = listOf(riseup)
         // Right after setup: no INBOX row yet, then an INBOX that was never fetched.
-        assertTrue(MailboxFolders.firstSyncPending(MailView.Unified, accounts, emptyList()))
+        assertTrue(MailboxFolders.firstSyncPending(MailView.Inboxes, accounts, emptyList()))
         val fresh = listOf(folder(10, 1, "INBOX", FolderRole.INBOX, backfillUid = 0))
-        assertTrue(MailboxFolders.firstSyncPending(MailView.Unified, accounts, fresh))
+        assertTrue(MailboxFolders.firstSyncPending(MailView.Inboxes, accounts, fresh))
         assertTrue(MailboxFolders.firstSyncPending(MailView.Starred(1), accounts, fresh))
-        assertFalse(MailboxFolders.firstSyncPending(MailView.Unified, accounts, riseupFolders))
+        assertFalse(MailboxFolders.firstSyncPending(MailView.Inboxes, accounts, riseupFolders))
         // An account with a problem has a banner: the list does not wait for it.
         val signIn = listOf(account(1, state = AccountState.SIGN_IN_NEEDED))
-        assertFalse(MailboxFolders.firstSyncPending(MailView.Unified, signIn, emptyList()))
+        assertFalse(MailboxFolders.firstSyncPending(MailView.Inboxes, signIn, emptyList()))
         // A folder view waits for that mailbox; a Gmail label view for All Mail.
         val bills = riseupFolders.map { if (it.id == 17L) it.copy(backfillUid = 0) else it }
         assertTrue(MailboxFolders.firstSyncPending(MailView.InFolder(17), accounts, bills))
@@ -144,6 +144,13 @@ class MailboxFoldersTest {
         assertTrue(MailboxFolders.firstSyncPending(MailView.InFolder(24), listOf(gmail), allMail))
         assertFalse(MailboxFolders.firstSyncPending(MailView.InFolder(24), listOf(gmail), gmailFolders))
         assertFalse(MailboxFolders.firstSyncPending(MailView.Search("x", null), accounts, emptyList()))
+        // All trash waits for a Trash mailbox without headers, not for an account without Trash.
+        val allTrash = MailView.Unified(FolderRole.TRASH)
+        val both = listOf(riseup, gmail)
+        val folders = riseupFolders + gmailFolders
+        assertFalse(MailboxFolders.firstSyncPending(allTrash, both, folders))
+        assertTrue(MailboxFolders.firstSyncPending(allTrash, both, folders.map { if (it.id == 21L) it.copy(backfillUid = 0) else it }))
+        assertFalse(MailboxFolders.firstSyncPending(allTrash, both, folders.filter { it.id != 21L }))
     }
 
     @Test

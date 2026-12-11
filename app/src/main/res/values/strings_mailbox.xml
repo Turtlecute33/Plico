@@ -24,6 +24,8 @@
 
     <!-- Drawer -->
     <string name="mailbox_starred">Starred</string>
+    <string name="mailbox_all_spam">All spam</string>
+    <string name="mailbox_all_trash">All trash</string>
     <string name="mailbox_folder_inbox">Inbox</string>
     <string name="mailbox_folder_sent">Sent</string>
     <string name="mailbox_folder_drafts">Drafts</string>

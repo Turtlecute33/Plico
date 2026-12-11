@@ -28,7 +28,7 @@ class MessageDao(private val db: Db) {
     fun observeList(view: MailView, limit: Int, serverHits: List<Long> = emptyList()): Flow<List<MessageSummary>> {
         val (sql, args) = listSql(view, limit, serverHits) ?: return flowOf(emptyList())
         val tables = when (view) {
-            MailView.Unified -> arrayOf(Tables.MESSAGE, Tables.MESSAGE_FOLDER, Tables.FOLDER, Tables.DRAFT)
+            is MailView.Unified -> arrayOf(Tables.MESSAGE, Tables.MESSAGE_FOLDER, Tables.FOLDER, Tables.DRAFT)
             is MailView.InFolder -> arrayOf(Tables.MESSAGE, Tables.MESSAGE_FOLDER, Tables.DRAFT)
             is MailView.Starred -> arrayOf(Tables.MESSAGE, Tables.FOLDER, Tables.DRAFT)
             is MailView.Search -> arrayOf(Tables.MESSAGE, Tables.MESSAGE_FTS, Tables.MESSAGE_FOLDER, Tables.DRAFT)
@@ -38,7 +38,7 @@ class MessageDao(private val db: Db) {
     }
 
     /**
-     * The SELECT of [observeList] and its arguments; null for a search without terms. A folder or the unified inbox is a correlated
+     * The SELECT of [observeList] and its arguments; null for a search without terms. A folder or a unified view is a correlated
      * EXISTS, so that SQLite walks `message_date` and stops after [limit] rows, with no sort of the whole folder
      * (PLICO-PERF-003). Internal for the query-plan test.
      */
@@ -46,8 +46,8 @@ class MessageDao(private val db: Db) {
         val inFolder = "EXISTS (SELECT 1 FROM message_folder mf WHERE mf.folder_id = ? AND mf.message_id = m.id)"
         val (where, args) = when (view) {
             // EXISTS too (PLICO-PERF-003, FR8): IN made SQLite sort the whole inbox before the LIMIT.
-            MailView.Unified -> "EXISTS (SELECT 1 FROM message_folder mf JOIN folder f ON f.id = mf.folder_id " +
-                "WHERE mf.message_id = m.id AND f.role = 'inbox')" to emptyList()
+            is MailView.Unified -> "EXISTS (SELECT 1 FROM message_folder mf JOIN folder f ON f.id = mf.folder_id " +
+                "WHERE mf.message_id = m.id AND f.role = ?)" to listOf(view.role.id)
             is MailView.InFolder -> inFolder to listOf(view.folderId)
             is MailView.Starred -> "m.flagged = 1 AND m.folder_id NOT IN " +
                 "(SELECT id FROM folder WHERE role IN ('trash', 'junk'))" + accountFilter(view.accountId) to

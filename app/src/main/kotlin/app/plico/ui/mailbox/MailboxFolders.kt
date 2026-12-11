@@ -91,15 +91,20 @@ internal object MailboxFolders {
 
     /**
      * True while the first sync of what [view] shows has not finished (`backfill_uid = 0`, or no main mailbox
-     * yet: Riseup INBOX, Gmail All Mail). An empty list then says "Loading mail", not "Your inbox is empty".
-     * Accounts with a problem have a banner instead, so the list never waits for them.
+     * yet: Riseup INBOX, Gmail All Mail). All spam and All trash wait for the Spam and Trash mailboxes. An empty
+     * list then says "Loading mail", not "Your inbox is empty". Accounts with a problem have a banner instead, so
+     * the list never waits for them.
      */
     fun firstSyncPending(view: MailView, accounts: List<Account>, folders: List<Folder>): Boolean {
         fun waits(account: Account) = account.state == AccountState.OK &&
             byRole(account, folders, if (account.isGmail) FolderRole.ALL else FolderRole.INBOX)
                 .let { it == null || it.backfillUid == 0L }
         return when (view) {
-            MailView.Unified -> accounts.any(::waits)
+            MailView.Inboxes -> accounts.any(::waits)
+            // An account can be without a Spam or Trash mailbox: the list does not wait for it.
+            is MailView.Unified -> accounts.any {
+                it.state == AccountState.OK && byRole(it, folders, view.role)?.backfillUid == 0L
+            }
             is MailView.Starred -> accounts.any { (view.accountId == null || it.id == view.accountId) && waits(it) }
             is MailView.InFolder -> {
                 val folder = folders.firstOrNull { it.id == view.folderId }

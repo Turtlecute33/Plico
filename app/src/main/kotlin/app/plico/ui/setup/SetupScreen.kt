@@ -101,7 +101,7 @@ private fun SetupFlow(vm: SetupViewModel, nav: Navigator, reauth: Boolean = fals
 
     LaunchedEffect(state.done) {
         if (!state.done) return@LaunchedEffect
-        if (reauth && nav.backStack.size > 1) nav.back() else nav.reset(Route.Mailbox(MailView.Unified))
+        if (reauth && nav.backStack.size > 1) nav.back() else nav.reset(Route.Mailbox(MailView.Inboxes))
     }
 
     // Back inside the flow follows the predictive gesture; saving cannot be interrupted.

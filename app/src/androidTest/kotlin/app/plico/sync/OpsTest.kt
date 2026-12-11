@@ -274,7 +274,7 @@ class OpsTest : OpFixture() {
         actions.undo(undo)
         assertEquals(1L, count("SELECT count(*) FROM message_folder WHERE message_id = ? AND folder_id = ?", id, inboxLabel))
 
-        actions.moveTo(listOf(id), work, MailView.Unified)
+        actions.moveTo(listOf(id), work, MailView.Inboxes)
         later()
         val imap = FakeImap()
             .select("[Gmail]/All Mail")

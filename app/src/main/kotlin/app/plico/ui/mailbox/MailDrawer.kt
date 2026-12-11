@@ -56,9 +56,9 @@ import app.plico.ui.components.Icons
 import app.plico.ui.components.SectionHeader
 
 /**
- * The drawer (DESIGN §13): All inboxes and Starred, then per account its fixed folders and the others
- * under "More", unread counts on every entry, Settings at the end. A long press on a folder offers
- * "Notify for new mail".
+ * The drawer (DESIGN §13): All inboxes and Starred, with more than one account also All spam and All trash,
+ * then per account its fixed folders and the others under "More", unread counts on every entry, Settings at
+ * the end. A long press on a folder offers "Notify for new mail".
  */
 @Composable
 internal fun MailDrawer(
@@ -87,9 +87,9 @@ internal fun MailDrawer(
                 DrawerEntry(
                     icon = Icons.Inbox,
                     label = stringResource(R.string.ui_all_inboxes),
-                    selected = current == MailView.Unified,
+                    selected = current == MailView.Inboxes,
                     badge = unifiedUnread,
-                    onClick = { onOpen(MailView.Unified) },
+                    onClick = { onOpen(MailView.Inboxes) },
                 )
             }
             item {
@@ -99,6 +99,17 @@ internal fun MailDrawer(
                     selected = current == MailView.Starred(null),
                     onClick = { onOpen(MailView.Starred(null)) },
                 )
+            }
+            // One account: its Spam and Trash entries show the same lists.
+            if (sections.size > 1) {
+                items(UNIFIED_BINS, key = { "all:${it.role.id}" }) { view ->
+                    DrawerEntry(
+                        icon = if (view.role == FolderRole.JUNK) Icons.ReportSpam else Icons.Delete,
+                        label = stringResource(unifiedName(view.role)),
+                        selected = current == view,
+                        onClick = { onOpen(view) },
+                    )
+                }
             }
             for (section in sections) {
                 val accountId = section.account.id
@@ -161,6 +172,9 @@ internal fun MailDrawer(
         }
     }
 }
+
+/** The unified views after All inboxes, in the order of the account folders. */
+private val UNIFIED_BINS = listOf(MailView.Unified(FolderRole.JUNK), MailView.Unified(FolderRole.TRASH))
 
 @Composable
 private fun FolderEntry(

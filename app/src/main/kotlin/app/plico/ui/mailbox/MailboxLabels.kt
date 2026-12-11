@@ -29,6 +29,13 @@ internal fun roleName(role: FolderRole?): Int? = when (role) {
     null -> null
 }
 
+/** The name of the unified view over the folders with [role]. */
+internal fun unifiedName(role: FolderRole): Int = when (role) {
+    FolderRole.JUNK -> R.string.mailbox_all_spam
+    FolderRole.TRASH -> R.string.mailbox_all_trash
+    else -> R.string.ui_all_inboxes
+}
+
 internal fun folderIcon(folder: Folder, role: FolderRole? = folder.role): ImageVector = when (role) {
     FolderRole.INBOX -> Icons.Inbox
     FolderRole.SENT -> Icons.Sent

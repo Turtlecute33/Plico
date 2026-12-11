@@ -171,7 +171,7 @@ private fun Navigator.start(app: PlicoApp, share: Intent?, denied: Set<Uri>) = s
         }
     }
     val empty = withContext(Dispatchers.IO) { app.accounts.all().isEmpty() }
-    if (empty) Route.Setup else Route.Mailbox(MailView.Unified)
+    if (empty) Route.Setup else Route.Mailbox(MailView.Inboxes)
 }
 
 /** The longest time the splash waits for the files of a share that starts the app (DESIGN §11.6). */

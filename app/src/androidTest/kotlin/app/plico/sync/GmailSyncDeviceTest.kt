@@ -89,7 +89,7 @@ class GmailSyncDeviceTest : DbFixture() {
         assertTrue(hidden.hidden, "a label that LIST does not show gets a hidden view (protocol PS6)")
         assertEquals(setOf("C"), subjects(hidden))
         assertTrue(report.relist)
-        assertEquals(2, report.newInbox)
+        assertEquals(0, report.newInbox, "the rows of a first sync are no new mail")
         assertTrue(server.commands.any { it.endsWith(" X-GM-MSGID X-GM-LABELS)") && it.startsWith("FETCH 1:* ") })
         val drafts = folders.byRole(accountId, FolderRole.DRAFTS, FolderKind.MAILBOX)!!
         assertTrue(drafts.hidden, "[Gmail]/Drafts is stored for APPEND, not synced")

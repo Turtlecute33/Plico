@@ -126,7 +126,7 @@ class MessageDaoTest : DbFixture() {
 
         messages.setHidden(listOf(b), true)
         val draft = drafts.create(NewDraft(riseup, "user@riseup.net", messageId = "<draft@riseup.net>"))
-        for (view in listOf(MailView.Unified, MailView.InFolder(inbox), MailView.Starred(null), MailView.Starred(riseup))) {
+        for (view in listOf(MailView.Inboxes, MailView.InFolder(inbox), MailView.Starred(null), MailView.Starred(riseup))) {
             assertEquals(listOf(a), list(view), view.toString())
         }
         assertEquals(listOf(a), list(MailView.Search("Sender", null)))
@@ -152,7 +152,7 @@ class MessageDaoTest : DbFixture() {
         val gInbox = label(gmail, "\\Inbox", FolderRole.INBOX)
         val inInbox = insert(header(gmail, all, 1, date = 250, labels = setOf(gInbox))).single()
         val archived = insert(header(gmail, all, 2, date = 400, flagged = true, labels = emptySet())).single()
-        assertEquals(listOf(ids[0], inInbox, ids[2], ids[1]), list(MailView.Unified))
+        assertEquals(listOf(ids[0], inInbox, ids[2], ids[1]), list(MailView.Inboxes))
         assertEquals(listOf(archived, inInbox), list(MailView.InFolder(all)))
         assertEquals(listOf(archived), list(MailView.Starred(gmail)))
         assertEquals(emptyList(), list(MailView.Starred(riseup)))
@@ -165,9 +165,21 @@ class MessageDaoTest : DbFixture() {
         val gInbox = label(gmail, "\\Inbox", FolderRole.INBOX)
         val alsoInbox = label(gmail, "Inbox copy", FolderRole.INBOX)
         val id = insert(header(gmail, all, 1, labels = setOf(gInbox, alsoInbox))).single()
-        assertEquals(listOf(id), list(MailView.Unified))
+        assertEquals(listOf(id), list(MailView.Inboxes))
         assertEquals(1, folders.observeUnifiedUnread().now())
         assertEquals(mapOf(all to 1, gInbox to 1, alsoInbox to 1), folders.observeUnread().now())
+    }
+
+    @Test
+    fun unifiedTrashAndSpamShowEveryAccount() {
+        val gmail = account("me@gmail.com", Provider.GMAIL)
+        val gTrash = mailbox(gmail, "[Gmail]/Trash", FolderRole.TRASH)
+        val gSpam = mailbox(gmail, "[Gmail]/Spam", FolderRole.JUNK)
+        val (kept, binned) = insert(header(riseup, inbox, 1, date = 100), header(riseup, trash, 1, date = 200))
+        val (gBinned, gJunk) = insert(header(gmail, gTrash, 1, date = 300), header(gmail, gSpam, 1, date = 400))
+        assertEquals(listOf(gBinned, binned), list(MailView.Unified(FolderRole.TRASH)))
+        assertEquals(listOf(gJunk), list(MailView.Unified(FolderRole.JUNK)))
+        assertEquals(listOf(kept), list(MailView.Inboxes))
     }
 
     @Test
@@ -179,7 +191,7 @@ class MessageDaoTest : DbFixture() {
         assertTrue("message_date" in list, list)
         assertFalse("TEMP B-TREE" in list, list)
         assertFalse("SCAN d" in list, list)
-        val (uSql, uArgs) = messages.listSql(MailView.Unified, 50)!!
+        val (uSql, uArgs) = messages.listSql(MailView.Inboxes, 50)!!
         val unified = plan(uSql, *uArgs.toTypedArray())
         assertTrue("message_date" in unified, unified)
         assertFalse("TEMP B-TREE" in unified, unified)
@@ -510,7 +522,7 @@ class MessageDaoTest : DbFixture() {
             header(riseup, inbox, 2, subject = "Quarterly struck", notified = false, flagged = true).copy(deleted = true),
         )
         assertEquals(listOf(shown), list(MailView.InFolder(inbox)))
-        assertEquals(listOf(shown), list(MailView.Unified))
+        assertEquals(listOf(shown), list(MailView.Inboxes))
         assertEquals(listOf(shown), list(MailView.Starred(null)))
         assertEquals(listOf(shown), list(MailView.Search("quarterly", null)))
         assertEquals(mapOf(inbox to 1), folders.observeUnread().now())

@@ -150,11 +150,17 @@ data class Folder(
 
 /** What a message list shows. */
 sealed interface MailView {
-    data object Unified : MailView
+    /** The folders with [role] of every account: All inboxes, All spam, All trash. */
+    data class Unified(val role: FolderRole) : MailView
     data class InFolder(val folderId: Long) : MailView
     data class Starred(val accountId: Long?) : MailView
     /** [folderId]: "Search in <folder>" keeps to that folder; null = the account, or every account. */
     data class Search(val query: String, val accountId: Long?, val folderId: Long? = null) : MailView
+
+    companion object {
+        /** All inboxes: the start view. */
+        val Inboxes = Unified(FolderRole.INBOX)
+    }
 }
 
 /** One row of a message list. */

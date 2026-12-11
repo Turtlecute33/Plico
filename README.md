@@ -33,8 +33,9 @@ opens.
   enter them yourself. Plico never connects without encryption.
 - **Fast push**: IMAP IDLE with one connection for each account and keep-alives that adapt to the
   network. Servers without IDLE get a check at an interval.
-- **Unified inbox**: all accounts in one list, and folders and labels for each account. Swipe
-  actions, multi-select, local and server search.
+- **Unified inbox**: all accounts in one list, and folders and labels for each account. With more
+  than one account, Spam and Trash also have a list for all accounts. Swipe actions, multi-select,
+  local and server search.
 - **Clear message list**: unread mail gets bold text, a dot and a colour for each sender. Sender
   logos are optional and off by default.
 - **Gmail**: app password, Google sign-in in the browser, or the Google account on the phone. Archive,

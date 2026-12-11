@@ -709,7 +709,7 @@ private fun SignInGroup(account: Account, vm: AccountSettingsViewModel, nav: Nav
                 vm.remove { othersLeft ->
                     if (othersLeft) {
                         // The mailbox below may show a folder of the removed account.
-                        nav.reset(Route.Mailbox(MailView.Unified))
+                        nav.reset(Route.Mailbox(MailView.Inboxes))
                         nav.go(Route.Settings)
                     } else {
                         nav.reset(Route.Setup)

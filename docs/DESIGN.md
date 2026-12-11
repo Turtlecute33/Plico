@@ -515,7 +515,8 @@ CREATE TABLE trusted_sender(email TEXT PRIMARY KEY);
 Rules:
 - Every message has a `message_folder` row for its source mailbox; Gmail label views add rows from
   `X-GM-LABELS`. Every list = `message JOIN message_folder WHERE folder_id IN (…) AND hidden = 0 AND
-  deleted = 0 ORDER BY date DESC`. "Starred" is virtual (`flagged = 1`). Unified inbox = all `role = 'inbox'`.
+  deleted = 0 ORDER BY date DESC`. "Starred" is virtual (`flagged = 1`). Unified inbox = all `role = 'inbox'`;
+  All spam and All trash are the same list for `role = 'junk'` and `role = 'trash'`.
 - Rows whose `message_id` equals a local `draft.message_id` are hidden from every list (`protocol PS7`).
 - `message.deleted = 1`: the server flag `\Deleted` (every server except Gmail, §7.2). Such a row is stored and
   never shown: lists, counts, unread counts, search and notification candidates all filter `deleted = 0`.
@@ -1618,7 +1619,7 @@ scheme, with no host and with any host (`*`), for the redirect hijack check (§6
 ## 13. UI (`ui`)
 Material 3 expressive (`MaterialExpressiveTheme`), dynamic colour, day/night, edge-to-edge, predictive back.
 Account colours from a palette of 8. `Route`: `Setup`, `Mailbox(view)`, `Message(id)`, `Compose(draftId, fresh)`,
-`Drafts(accountId)`, `Settings`, `AccountSettings(id)`, `About`, `Reauth(accountId, editServers)`; `View = Unified | Folder(id) | Starred(accountId?) | Search(query, accountId?)`.
+`Drafts(accountId)`, `Settings`, `AccountSettings(id)`, `About`, `Reauth(accountId, editServers)`; `View = Unified(role) | Folder(id) | Starred(accountId?) | Search(query, accountId?)`.
 
 - **Setup** (`SetupState`, a pure state machine; `SetupViewModel` does the work). No page names a provider
   before discovery.
@@ -1678,8 +1679,9 @@ Account colours from a palette of 8. `Route`: `Setup`, `Mailbox(view)`, `Message
     synced data (§5). Servers of another provider are refused ("These are the servers of X. Remove this
     account and add it again."). "Sign in again" never revokes after the new consent.
 - **Mailbox**: search-bar top bar with drawer button. The search hint names the open view ("Search in Trash"),
-  and the screen has that name as its TalkBack pane title (`PLICO-UX-001`). Drawer: All inboxes, Starred, then
-  per account Inbox,
+  and the screen has that name as its TalkBack pane title (`PLICO-UX-001`). Drawer: All inboxes, Starred, with more than one account also All spam and All trash
+  (`Unified(role)`: the Spam or Trash mailboxes of every account in one list; no "Empty" menu, and a search
+  from them is the search of All inboxes), then per account Inbox,
   Sent, Drafts, Archive (not Gmail) / All mail (Gmail), Important (Gmail), Spam, Trash, other folders/labels under
   "More"; unread counts on every entry; long-press a folder → "Notify for new mail". Rows: avatar, sender,
   date, subject, 2-line snippet, star, paperclip. The list reads its look once (`RowLook`: unread style,

@@ -131,7 +131,7 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
     val rows = messages.orEmpty()
     val shownView = listView ?: view
     // Gmail rows carry \Inbox for sure only in the inbox views; elsewhere Archive could change nothing.
-    val inboxView = shownView == MailView.Unified || folder?.role == FolderRole.INBOX && shownView is MailView.InFolder
+    val inboxView = shownView == MailView.Inboxes || folder?.role == FolderRole.INBOX && shownView is MailView.InFolder
     val listContext = remember(accounts, folders, inboxView, identities) { ListContext(accounts, folders, inboxView, identities) }
     val infos = remember(rows, listContext) { rows.associate { it.id to listContext.info(it) } }
     val viewAccount: Account? = when (view) {
@@ -140,7 +140,7 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
         else -> null
     }
     val crossAccount = accounts.size > 1 && when (val shown = shownView) {
-        MailView.Unified -> true
+        is MailView.Unified -> true
         is MailView.Starred -> shown.accountId == null
         is MailView.Search -> shown.accountId == null
         is MailView.InFolder -> false
@@ -162,8 +162,8 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
         unsent = unsent,
     )
     // The name of the open view, for the search hint and the TalkBack pane title (PLICO-UX-001).
-    val viewName = when (vm.view) {
-        MailView.Unified -> stringResource(R.string.ui_all_inboxes)
+    val viewName = when (val open = vm.view) {
+        is MailView.Unified -> stringResource(unifiedName(open.role))
         is MailView.Starred -> stringResource(R.string.mailbox_starred)
         is MailView.InFolder -> folder?.let { folderName(it) }
         // Not a list view: a search route lists all inboxes (MailboxViewModel.view).
@@ -242,7 +242,7 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
             drawerState.close()
             // All inboxes stays at the bottom, so that Back from a folder is a real (predictive) pop.
             when {
-                view == MailView.Unified -> nav.go(Route.Mailbox(target))
+                view == MailView.Inboxes -> nav.go(Route.Mailbox(target))
                 target != view -> nav.replaceTop(Route.Mailbox(target))
             }
         }
@@ -456,7 +456,8 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
                             if (listView?.let { MailboxFolders.firstSyncPending(it, accounts, folders) } == true) {
                                 FirstSync(Modifier.fillParentMaxWidth())
                             } else {
-                                ListEmptyState(vm.view, listView, folder?.role, Modifier.fillParentMaxWidth())
+                                val role = (vm.view as? MailView.Unified)?.role ?: folder?.role
+                                ListEmptyState(vm.view, listView, role, Modifier.fillParentMaxWidth())
                             }
                         }
                     }
@@ -727,7 +728,7 @@ private fun ServerSearchRow(state: ServerSearch, scope: String, onSearch: () -> 
     }
 }
 
-/** What an empty list says: a search hint, no hits, or an empty folder. */
+/** What an empty list says: a search hint, no hits, or an empty folder. [role]: of the folder or the unified view. */
 @Composable
 private fun ListEmptyState(view: MailView, shown: MailView?, role: FolderRole?, modifier: Modifier) {
     val padded = modifier.padding(vertical = 48.dp)
@@ -746,7 +747,6 @@ private fun ListEmptyState(view: MailView, shown: MailView?, role: FolderRole?, 
         )
         else -> {
             val (icon, title) = when {
-                view == MailView.Unified -> Icons.Inbox to R.string.mailbox_empty_inbox
                 view is MailView.Starred -> Icons.Star to R.string.mailbox_empty_starred
                 role == FolderRole.INBOX -> Icons.Inbox to R.string.mailbox_empty_inbox
                 role == FolderRole.DRAFTS -> Icons.Draft to R.string.mailbox_empty_drafts

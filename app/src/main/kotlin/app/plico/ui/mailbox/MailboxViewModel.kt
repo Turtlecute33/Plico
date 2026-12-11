@@ -152,7 +152,7 @@ internal class ListContext(
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 internal class MailboxViewModel(private val app: PlicoApp, route: MailView) : ViewModel() {
     /** The list when not searching. */
-    val view: MailView = if (route is MailView.Search) MailView.Unified else route
+    val view: MailView = if (route is MailView.Search) MailView.Inboxes else route
 
     /** The search field. */
     val query = TextFieldState((route as? MailView.Search)?.query.orEmpty())

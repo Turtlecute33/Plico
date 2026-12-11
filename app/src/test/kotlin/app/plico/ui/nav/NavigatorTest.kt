@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavigatorTest {
     private val dispatcher = StandardTestDispatcher()
-    private val inbox = Route.Mailbox(MailView.Unified)
+    private val inbox = Route.Mailbox(MailView.Inboxes)
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)

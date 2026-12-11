@@ -373,7 +373,9 @@ class MailActions internal constructor(private val store: OpStore, private val h
                 )
                 is MailView.Starred -> allAccounts().filter { view.accountId == null || it.id == view.accountId }
                     .mapNotNull { mainMailbox(it.id, it.isGmail) }
-                MailView.Unified -> allAccounts().mapNotNull { mainMailbox(it.id, it.isGmail) }
+                is MailView.Unified -> allAccounts().mapNotNull {
+                    if (view.role == FolderRole.INBOX) mainMailbox(it.id, it.isGmail) else store.mailbox(it.id, view.role)
+                }
             }
         }
         forAll(mailboxes) { folder -> host.request(folder.accountId) { syncFolder(folder) } }
@@ -631,9 +633,9 @@ class MailActions internal constructor(private val store: OpStore, private val h
         fun archiveTarget(): Target =
             Target(FolderRules.archiveOf(account, folders.values.toList())?.path ?: ARCHIVE, FolderRole.ARCHIVE)
 
-        /** The Gmail label a view shows (`\Inbox` for the inboxes); null for All Mail, Starred and search. */
+        /** The Gmail label a view shows (`\Inbox` for the inboxes); null for mailboxes, Starred and search. */
         fun viewLabel(view: MailView): Folder? = when (view) {
-            MailView.Unified -> label(FolderRole.INBOX)
+            is MailView.Unified -> label(view.role)
             is MailView.InFolder -> folders[view.folderId]?.takeIf { it.kind == FolderKind.LABEL }
             else -> null
         }
