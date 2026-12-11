@@ -34,4 +34,14 @@ class SearchTest : OpFixture() {
         assertFalse(new.notified, "above UIDNEXT the new-UID fetch has not run yet: the notification rule decides")
         assertEquals("New plan", new.subject)
     }
+
+    @Test
+    fun eachWordIsOneSearchKey() {
+        val imap = FakeImap()
+            .select("INBOX")
+            .expect("UID SEARCH RETURN (ALL) TEXT \"alice\" TEXT \"invoice\"", "* ESEARCH UID")
+        session(riseup, imap)
+        assertEquals(emptyList(), runBlocking { actions.searchServerIds("  alice   invoice ", riseup, inbox) })
+        imap.finish()
+    }
 }

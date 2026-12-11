@@ -108,7 +108,9 @@ class GmailSyncDeviceTest : DbFixture() {
         sync.fastPath(report)
         assertEquals(2, report.newInbox)
         assertEquals(listOf("Personal"), sync.claimNew().map { messages.get(it)!!.subject })
-        assertTrue(server.take().any { it.startsWith("UID SEARCH RETURN (ALL) UID ") && it.endsWith(" X-GM-RAW \"category:primary\"") })
+        // The search is for the categories that are off (FR80): a mail that the Gmail index does not know yet notifies.
+        val off = "category:social OR category:promotions OR category:updates OR category:forums"
+        assertTrue(server.take().any { it.startsWith("UID SEARCH RETURN (ALL) UID ") && it.endsWith(" X-GM-RAW \"$off\"") })
 
         accounts.update(accounts.get(accountId)!!.copy(gmailCategories = GmailSync.CATEGORIES.toSet()))
         deliver("Promo", category = "promotions")

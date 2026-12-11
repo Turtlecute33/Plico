@@ -89,7 +89,7 @@ internal fun MessageRow(
     sent: Boolean,
     look: RowLook,
     logoAllowed: Boolean,
-    onOpen: (MessageSummary) -> Unit,
+    onOpen: (id: Long, draft: Boolean) -> Unit,
     onSelect: (Long) -> Unit,
     onAction: (Long, RowAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -189,7 +189,7 @@ private fun RowContent(
     sent: Boolean,
     look: RowLook,
     logoAllowed: Boolean,
-    onOpen: (MessageSummary) -> Unit,
+    onOpen: (id: Long, draft: Boolean) -> Unit,
     onSelect: (Long) -> Unit,
     onAction: (Long, RowAction) -> Unit,
 ) {
@@ -224,7 +224,7 @@ private fun RowContent(
                     onClickLabel = if (selecting) selectLabel else stringResource(R.string.mailbox_open),
                     onLongClickLabel = selectLabel,
                     onLongClick = { onSelect(row.id) },
-                    onClick = { if (selecting) onSelect(row.id) else onOpen(row) },
+                    onClick = { if (selecting) onSelect(row.id) else onOpen(row.id, draft) },
                 )
                 .semantics {
                     if (selecting) this.selected = selected

@@ -141,12 +141,7 @@ class FolderDao(private val db: Db) {
 
     /** Unseen, visible messages in any inbox (the unified inbox); each message counts once. */
     fun observeUnifiedUnread(): Flow<Int> = db.observe(Tables.MESSAGE, Tables.MESSAGE_FOLDER, Tables.FOLDER) {
-        long(
-            """
-            SELECT count(*) FROM message m WHERE m.seen = 0 AND m.hidden = 0 AND m.deleted = 0 AND m.id IN
-              (SELECT mf.message_id FROM message_folder mf JOIN folder f ON f.id = mf.folder_id WHERE f.role = 'inbox')
-            """,
-        )!!.toInt()
+        long(UNIFIED_UNREAD_SQL)!!.toInt()
     }
 
     private fun set(id: Long, column: String, value: Boolean) = db.tx(Tables.FOLDER) {
@@ -167,6 +162,14 @@ class FolderDao(private val db: Db) {
  */
 internal const val UNREAD_SQL = "SELECT mf.folder_id, count(*) FROM message m CROSS JOIN message_folder mf " +
     "ON mf.message_id = m.id WHERE m.seen = 0 AND m.hidden = 0 AND m.deleted = 0 GROUP BY mf.folder_id"
+
+/**
+ * [FolderDao.observeUnifiedUnread]. EXISTS for each unread row of `message_unread`: with IN, SQLite made a list of
+ * all inbox memberships first, so the cost followed the size of the inboxes (FR67).
+ */
+internal const val UNIFIED_UNREAD_SQL = "SELECT count(*) FROM message m WHERE m.seen = 0 AND m.hidden = 0 AND " +
+    "m.deleted = 0 AND EXISTS (SELECT 1 FROM message_folder mf JOIN folder f ON f.id = mf.folder_id " +
+    "WHERE mf.message_id = m.id AND f.role = 'inbox')"
 
 internal const val FOLDER_COLS = "id, account_id, path, name, role, kind, delimiter, hidden, notify, guard, " +
     "uidvalidity, uidnext, modseq, backfill_uid, synced_at"

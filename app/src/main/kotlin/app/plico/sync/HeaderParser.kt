@@ -65,7 +65,11 @@ internal object HeaderParser {
     ): NewMessage {
         val headers = HeaderBlock.parse(headerBytes(item))
         fun field(name: String) = headers[name]?.take(MAX_FIELD)
-        val from = field("From")?.let(Addresses::parseList)?.firstOrNull()
+        val froms = field("From")?.let(Addresses::parseList).orEmpty()
+        val from = froms.firstOrNull()
+        // FR69: with more than one From address, a pass can be for the domain of another address than the shown one.
+        val auth = if (!gmail) Auth.UNKNOWN else AuthResults.parse(field("Authentication-Results"))
+            .let { if (it == Auth.PASS && froms.size > 1) Auth.UNKNOWN else it }
         return NewMessage(
             accountId = accountId,
             folderId = folderId,
@@ -89,7 +93,7 @@ internal object HeaderParser {
             draft = item.has("\\Draft"),
             modSeq = item.modSeq ?: 0,
             attachments = if (isMixed(field("Content-Type"))) 1 else 0,
-            auth = if (gmail) AuthResults.parse(field("Authentication-Results")) else Auth.UNKNOWN,
+            auth = auth,
             unsubscribe = field("List-Unsubscribe")?.let(HeaderSafety::clean)?.takeIf { it.isNotEmpty() },
             unsubscribePost = field("List-Unsubscribe-Post")?.trim().equals(ONE_CLICK, ignoreCase = true),
             notified = notified,

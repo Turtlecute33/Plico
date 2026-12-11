@@ -172,5 +172,11 @@ class AttachmentSafetyTest {
             AttachmentSafety.check("invoice\u202Efdp.exe", "application/x-unknown-type", bytes("")).warnings,
         )
         assertEquals(setOf(HIDDEN_CHARACTERS), AttachmentSafety.check("a\u2067b.pdf", "application/pdf", pdf).warnings)
+        // Characters that do not show after the extension.
+        for (hidden in listOf("\u200B", "\u00AD", "\u2060", "\uFEFF")) {
+            val warnings = AttachmentSafety.check("invoice.apk$hidden", "application/octet-stream", bytes("")).warnings
+            assertEquals(true, DANGEROUS_EXTENSION in warnings, hidden)
+        }
+        assertEquals(emptySet(), AttachmentSafety.check("report\u200B.pdf", "application/pdf", pdf).warnings)
     }
 }

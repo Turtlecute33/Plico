@@ -23,6 +23,10 @@ object Search {
     /** Bodies of new hits fetched per search (the local index needs the text). */
     private const val MAX_BODIES = 25
 
+    /** Words of a query that become search keys; more would only make the command longer. */
+    private const val MAX_WORDS = 8
+    private val WHITESPACE = Regex("\\s+")
+
     /** Server search (DESIGN §7.7); inserts missing hits as header rows; returns local message ids, newest first. */
     internal fun server(ctx: OpContext, query: String, folder: Folder?): List<Long> {
         val store = ctx.store
@@ -38,8 +42,12 @@ object Search {
         val sel = Ops.selectChecked(ctx, mailbox)
         val hits = if (account.isGmail || "ESEARCH" in ctx.client.caps) {
             val criteria = Command.build {
-                raw(if (account.isGmail) "X-GM-RAW" else "TEXT")
-                string(text)
+                if (account.isGmail) {
+                    raw("X-GM-RAW")
+                    string(text)
+                } else {
+                    textKeys(text)
+                }
             }
             ctx.client.uidSearch(criteria).toList().sortedDescending()
         } else {
@@ -68,8 +76,7 @@ object Search {
             val criteria = Command.build {
                 raw("UID")
                 raw(if (i == 0) "${window.first}:*" else "${window.first}:${window.last}")
-                raw("TEXT")
-                string(text)
+                textKeys(text)
             }
             // `n:*` also matches the last message when n is above it, which a lower window can find again.
             val found = ctx.client.uidSearch(criteria).toList().filter(seen::add).sortedDescending()
@@ -79,6 +86,17 @@ object Search {
             ctx.progress()
         }
         return hits
+    }
+
+    /**
+     * One `TEXT` key for each word of [text] (at most [MAX_WORDS]): the server finds mail that has every word, in
+     * any place, as the local search does. One key for the full text finds only that exact text (FR78).
+     */
+    private fun Command.Builder.textKeys(text: String) {
+        for (word in text.split(WHITESPACE).filter(String::isNotEmpty).take(MAX_WORDS)) {
+            raw("TEXT")
+            string(word)
+        }
     }
 
     /** Fetches and stores header rows for [uids] of the selected [mailbox] (HeaderParser of the sync); uid -> id. */

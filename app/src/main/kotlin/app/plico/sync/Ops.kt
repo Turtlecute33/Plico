@@ -265,7 +265,8 @@ object Ops {
             val msgId = ctx.store.messages.get(row.id)?.gmMsgId ?: continue
             val criteria = Command.build {
                 raw("X-GM-MSGID")
-                raw(msgId.toString())
+                // Unsigned, as ImapClient reads it: a stored id with bit 63 set is negative as a Long.
+                raw(msgId.toULong().toString())
             }
             ctx.client.uidSearch(criteria).max?.takeIf { it != UidSet.MAX }?.let { uids[row.uid] = it }
         }

@@ -123,7 +123,7 @@ sealed interface MessageEvent {
     data class OpenFile(val file: File, val mimeType: String) : MessageEvent
 
     /** Ask for a place with ACTION_CREATE_DOCUMENT, then call [MessageViewModel.saveTo]. */
-    data class SaveFile(val name: String, val mimeType: String) : MessageEvent
+    data class SaveFile(val file: File, val name: String, val mimeType: String) : MessageEvent
     data class Notice(@StringRes val text: Int) : MessageEvent
 }
 
@@ -159,6 +159,7 @@ class MessageViewModel(private val app: PlicoApp, private val messageId: Long) :
     private val eventChannel = Channel<MessageEvent>(Channel.BUFFERED)
     private var headersJob: Job? = null
     private var pendingSave: File? = null
+    private val waitingSaves = ArrayDeque<MessageEvent.SaveFile>()
     private var busy = false
 
     val state: StateFlow<MessageState> = flow {
@@ -329,7 +330,7 @@ class MessageViewModel(private val app: PlicoApp, private val messageId: Long) :
 
     fun unsubscribe(method: Unsubscribe) {
         when (method) {
-            Unsubscribe.OneClick -> viewModelScope.launch {
+            is Unsubscribe.OneClick -> viewModelScope.launch {
                 val done = try {
                     mail.unsubscribeOneClick(messageId)
                 } catch (e: Exception) {
@@ -387,8 +388,7 @@ class MessageViewModel(private val app: PlicoApp, private val messageId: Long) :
         val pending = pendingOpenFlow.value ?: return
         pendingOpenFlow.value = null
         if (pending.save) {
-            pendingSave = pending.file
-            eventChannel.trySend(MessageEvent.SaveFile(Files.safeName(pending.name), pending.check.mimeType))
+            eventChannel.trySend(MessageEvent.SaveFile(pending.file, Files.safeName(pending.name), pending.check.mimeType))
         } else {
             eventChannel.trySend(MessageEvent.OpenFile(pending.file, pending.check.mimeType))
         }
@@ -401,17 +401,32 @@ class MessageViewModel(private val app: PlicoApp, private val messageId: Long) :
     /** The same warnings as [open] come first (DESIGN §11.5): a saved file can be opened from Files later. */
     fun save(attachment: Attachment) = fetch(attachment) { file, check ->
         if (check.warnings.isEmpty()) {
-            pendingSave = file
-            eventChannel.send(MessageEvent.SaveFile(Files.safeName(attachment.name), check.mimeType))
+            eventChannel.send(MessageEvent.SaveFile(file, Files.safeName(attachment.name), check.mimeType))
         } else {
             pendingOpenFlow.value = PendingOpen(attachment.name, file, check, save = true)
         }
+    }
+
+    /**
+     * The picker for [file] opens now. The file is set here and not when its download ends: a second download that
+     * ended while the picker was open replaced it, and its bytes went into the first file (FR70). False when the
+     * picker of another file is open: this save then waits for that result, because a result does not tell which
+     * picker it comes from.
+     */
+    fun startSave(event: MessageEvent.SaveFile): Boolean {
+        if (pendingSave != null) {
+            waitingSaves += event
+            return false
+        }
+        pendingSave = event.file
+        return true
     }
 
     /** The result of ACTION_CREATE_DOCUMENT; null when the user cancelled. */
     fun saveTo(uri: Uri?) {
         val file = pendingSave ?: return
         pendingSave = null
+        waitingSaves.removeFirstOrNull()?.let { eventChannel.trySend(it) }
         if (uri == null) return
         viewModelScope.launch {
             val saved = io {
@@ -527,7 +542,7 @@ class MessageViewModel(private val app: PlicoApp, private val messageId: Long) :
     /** A From with an own address is never a first contact (a copy to self); the other checks still run. */
     private suspend fun senderWarnings(m: Message, own: Set<String>): List<SenderWarning> {
         val firstContact = m.fromEmail.lowercase() !in own && isFirstContact(m)
-        return SenderCheck(psl.await()).check(m.fromName, m.fromEmail, m.replyTo, m.auth, firstContact)
+        return SenderCheck(psl.await()).check(revealName(m.fromName), m.fromEmail, m.replyTo, m.auth, firstContact)
     }
 
     /** No contact entry and no earlier message from this address in the local database (DESIGN §11.4). */

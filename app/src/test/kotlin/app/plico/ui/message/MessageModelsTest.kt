@@ -230,7 +230,9 @@ class MessageModelsTest {
     @Test
     fun unsubscribeMethod() {
         val both = "<mailto:leave@list.example?subject=unsubscribe>, <https://list.example/u/123>"
-        assertEquals(Unsubscribe.OneClick, unsubscribeOf(both, post = true, trust = SenderTrust.VERIFIED))
+        assertEquals(Unsubscribe.OneClick("list.example"), unsubscribeOf(both, post = true, trust = SenderTrust.VERIFIED))
+        val upper = "<https://Mail.List.EXAMPLE/u/123>"
+        assertEquals(Unsubscribe.OneClick("mail.list.example"), unsubscribeOf(upper, post = true, trust = SenderTrust.VERIFIED))
         val mail = assertIs<Unsubscribe.Mail>(unsubscribeOf(both, post = true, trust = SenderTrust.FROM_ONLY))
         assertEquals("leave@list.example", mail.mailto.to.single().email)
         assertEquals("unsubscribe", mail.mailto.subject)

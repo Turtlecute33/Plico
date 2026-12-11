@@ -229,10 +229,6 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
         if (action != RowAction.DELETE_FOREVER) vm.clearSelection()
     }
 
-    fun open(row: MessageSummary) {
-        if (infos[row.id]?.place == Place.DRAFTS) vm.editServerDraft(row.id, nav.moves) else nav.go(Route.Message(row.id))
-    }
-
     fun endSearch() {
         scope.launch { searchBar.animateToCollapsed() }
     }
@@ -476,7 +472,11 @@ fun MailboxScreen(view: MailView, nav: Navigator) {
                             sent = info?.sent == true,
                             look = look,
                             logoAllowed = info?.logoAllowed == true,
-                            onOpen = ::open,
+                            // The row gives its own draft state: a callback that reads `infos` was new for each
+                            // list change, and then every visible row composed again.
+                            onOpen = { id, draft ->
+                                if (draft) vm.editServerDraft(id, nav.moves) else nav.go(Route.Message(id))
+                            },
                             onSelect = vm::toggleSelected,
                             onAction = { id, action -> act(listOf(id), action) },
                             modifier = Modifier.animateItem(),

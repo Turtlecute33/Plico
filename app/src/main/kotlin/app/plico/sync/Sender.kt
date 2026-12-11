@@ -92,7 +92,12 @@ object Sender {
             val mime = DraftMime.builder(store, ctx.account, draft, strict = true, date = date)
             message = mime.build(includeBcc = false)
             // Riseup and other servers keep no copy of submitted mail; the copy records the Bcc recipients (PS27).
-            sentCopy = if (savesSentCopy(ctx.account)) mime.build(includeBcc = true) else null
+            // Without Bcc the copy is the message itself: no second build of every attachment (FR6).
+            sentCopy = when {
+                !savesSentCopy(ctx.account) -> null
+                mime.bcc.isEmpty() -> message
+                else -> mime.build(includeBcc = true)
+            }
         } catch (_: IllegalArgumentException) {
             return fail(ctx, draft, store.text(R.string.ops_error_invalid_address))
         } catch (_: IOException) {

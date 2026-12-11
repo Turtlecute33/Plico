@@ -197,6 +197,9 @@ class MessageDaoTest : DbFixture() {
         assertFalse("TEMP B-TREE" in unified, unified)
         val unread = plan(UNREAD_SQL)
         assertTrue("message_unread" in unread, unread)
+        val unifiedUnread = plan(UNIFIED_UNREAD_SQL)
+        assertTrue("message_unread" in unifiedUnread, unifiedUnread)
+        assertFalse("LIST SUBQUERY" in unifiedUnread, unifiedUnread)
     }
 
     @Test

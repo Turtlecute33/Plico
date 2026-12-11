@@ -78,7 +78,8 @@
     <string name="message_delete_forever_title">Delete forever?</string>
     <string name="message_delete_forever_text">Plico deletes this message from the server. You cannot undo this.</string>
     <string name="message_unsubscribe_title">Unsubscribe?</string>
-    <string name="message_unsubscribe_text">Plico asks the server of the sender to remove your address from this list.</string>
+    <!-- %1$s: the host name of the server that gets the request, for example "lists.example.org" -->
+    <string name="message_unsubscribe_text">Plico asks the server %1$s to remove your address from this list.</string>
     <string name="message_unsubscribed">Unsubscribe request sent.</string>
     <string name="message_unsubscribe_failed">The unsubscribe request failed.</string>
 

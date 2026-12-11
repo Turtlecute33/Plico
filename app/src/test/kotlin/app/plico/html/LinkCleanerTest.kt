@@ -223,6 +223,7 @@ class LinkCleanerTest {
     fun linkTextWithAnotherDomain() {
         assertEquals(setOf(LinkWarning.OTHER_DOMAIN), web("https://evil.example/login", "https://www.paypal.com/signin").warnings)
         assertEquals(setOf(LinkWarning.OTHER_DOMAIN), web("https://paypal.com.evil.net/", "paypal.com").warnings)
+        assertEquals(setOf(LinkWarning.OTHER_DOMAIN), web("https://evil.example/", "paypal\u200B.com").warnings)
         assertEquals(setOf(LinkWarning.OTHER_DOMAIN), web("https://192.168.0.1/", "mybank.com").warnings - LinkWarning.IP_HOST)
         assertEquals(emptySet(), web("https://paypal.com/x", "www.PayPal.com").warnings)
         assertEquals(emptySet(), web("https://news.example.co.uk/a", "Read it on example.co.uk").warnings)

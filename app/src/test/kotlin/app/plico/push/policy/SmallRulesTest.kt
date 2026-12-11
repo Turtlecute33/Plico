@@ -53,6 +53,15 @@ class SmallRulesTest {
     }
 
     @Test
+    fun aPollTimeThatIsOverGetsAWakeSoon() {
+        val now = 100 * MINUTE_MS
+        assertEquals(now + 5 * MINUTE_MS, DueTimes.pollAt(now, now - 10 * MINUTE_MS, 15 * MINUTE_MS))
+        // The interval went from 60 to 15 minutes, 20 minutes after the last poll.
+        assertEquals(now + SECOND_MS, DueTimes.pollAt(now, now - 20 * MINUTE_MS, 15 * MINUTE_MS))
+        assertEquals(now + SECOND_MS, DueTimes.pollAt(now, now - 15 * MINUTE_MS, 15 * MINUTE_MS))
+    }
+
+    @Test
     fun alarmAtAddsTheNoNetworkBackstop() {
         val now = 10 * HOUR
         val dues = listOf(null, now + 5 * MIN, now + 40 * MIN)

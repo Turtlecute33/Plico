@@ -4,6 +4,16 @@ import java.lang.Character.UnicodeScript
 import java.net.IDN
 import java.util.Locale
 
+/** Characters that show as nothing: format controls (soft hyphen, zero width), joiners, variation selectors, tags. */
+private val invisible =
+    Regex("[\\p{Cf}\\u034F\\u17B4\\u17B5\\u180B-\\u180F\\u2065\\uFE00-\\uFE0F\\uFFF0-\\uFFF8\\x{E0000}-\\x{E0FFF}]")
+
+/**
+ * The text as the user reads it, for checks of a name that the sender wrote (FR68). "paypal<U+00AD>.com" shows as
+ * "paypal.com", so the check must see "paypal.com". Not for text that is shown or stored.
+ */
+internal fun String.withoutInvisible(): String = replace(invisible, "")
+
 /** Host name forms and homograph checks (DESIGN.md §11.3, research G54). */
 object Idn {
     /** Scripts that may mix in one label: Latin with CJK, as in Chrome's IDN policy. */

@@ -30,6 +30,7 @@ import app.plico.R
 import app.plico.ui.components.Banner
 import app.plico.ui.components.BannerKind
 import app.plico.ui.components.Icons
+import app.plico.ui.message.revealBidi
 import app.plico.ui.components.fileSize
 
 /**
@@ -44,7 +45,7 @@ internal fun AttachmentSection(vm: ComposeViewModel, modifier: Modifier = Modifi
         vm.attachments.forEach { a ->
             val busy = a.file in vm.replacing
             AttachmentCard(
-                name = a.name,
+                name = revealBidi(a.name),
                 icon = if (a.mime.startsWith("image/")) Icons.Image else Icons.Attach,
                 detail = fileSize(a.size) +
                     if (a.metadataKept) " · " + stringResource(R.string.compose_attachment_metadata_kept) else "",

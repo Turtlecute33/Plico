@@ -268,7 +268,12 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
     /** Earliest elapsedRealtime this session needs a wake: keepalive, expiry, backoff, poll, op run_at, send_at. */
     fun nextDueAt(): Long? {
         val now = elapsed()
-        val pollAt = if (mode == Mode.POLL && !synchronized(lock) { poll }) lastPollAt + pollMs else null
+        // The wake of a poll time that is over requests the poll (onWake), so its alarm does not repeat.
+        val pollAt = if (mode == Mode.POLL && !closed && !synchronized(lock) { poll }) {
+            DueTimes.pollAt(now, lastPollAt, pollMs)
+        } else {
+            null
+        }
         val p = policy
         // Between two IDLEs (a cycle runs) the policy has no due time; an alarm must stay armed all the same, so
         // that a CPU that sleeps before the next IDLE arms it wakes up again (push PB4). The same alarm starts a
@@ -704,6 +709,9 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
         idleRun = run
         c.inIdle = true
         try {
+            // Covers the wait for '+' (see hooks), a little longer than its read timeout; the first read after it
+            // releases the lock.
+            wakeLock.renew(PROGRESS_MS + 5 * SECOND_MS)
             c.client.idle(hooks(run), ::onIdleEvent)
         } finally {
             idleRun = null
@@ -719,8 +727,10 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
     }
 
     private fun hooks(run: IdleRun) = object : IdleHooks {
+        // Not before the server's '+': until then no keepalive runs (KeepalivePolicy has no IDLE start), so a path
+        // that dies in that moment was found only after the read timeout, which does not count while the CPU sleeps.
         override fun beforeBlockingRead() {
-            if (!workPending.get() && timers.get() == 0) wakeLock.release()
+            if (run.started && !workPending.get() && timers.get() == 0) wakeLock.release()
         }
 
         override fun afterRead() {
@@ -803,7 +813,11 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
     private suspend fun fail(e: Throwable, c: Connection?, account: Account) {
         val now = elapsed()
         val p = policy
-        val pendingCheck = synchronized(lock) { check.also { check = null } }
+        // The connection ends here, so a reconnect that was asked for is done; else the next one would log out at once.
+        val pendingCheck = synchronized(lock) {
+            reconnect = false
+            check.also { check = null }
+        }
         if (c != null) {
             connection = null
             c.client.close()
@@ -938,9 +952,10 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
 
     /** Work due within a minute waits here under the wake lock; later work waits for the alarm (push PB7). */
     private fun scheduleSoonWork() {
+        // First: a timer for work that is gone (an Undo) must not keep the wake lock for its full delay.
+        soonTimer?.cancel()
         val delayMs = (workDueAt ?: return) - elapsed()
         if (delayMs <= 0 || delayMs > SOON_MS) return
-        soonTimer?.cancel()
         timers.incrementAndGet()
         wakeLock.renew(delayMs + SECOND_MS)
         soonTimer = scope.launch {
@@ -948,7 +963,11 @@ class AccountSession(val app: PlicoApp, val accountId: Long, private val host: S
             wake()
         }.also { job ->
             // Also when the job is cancelled before it starts, which skips its body.
-            job.invokeOnCompletion { timers.decrementAndGet() }
+            // The signal lets a loop that waits (awaitWork) see the count again and release the wake lock.
+            job.invokeOnCompletion {
+                timers.decrementAndGet()
+                signal.trySend(Unit)
+            }
         }
     }
 

@@ -158,6 +158,13 @@ class MessageBuilderTest {
     }
 
     @Test
+    fun withoutBccTheStoredCopyIsTheWireMessage() {
+        // Sender uses the wire bytes as the Sent copy then, with no second build.
+        val b = builder()
+        assertEquals(b.message(), b.message(includeBcc = true))
+    }
+
+    @Test
     fun emptyOptionalFieldsAreOmitted() {
         val message = builder(to = emptyList(), inReplyTo = "no id here", references = listOf("", "junk")).message(true)
         assertEquals(PLAIN - "To", headerNames(message))

@@ -27,7 +27,7 @@ FIX: The build catches it and fails the draft with the "too large" text.
 
 ## FR6 [minor] [open] §7.5 Sender
 PROBLEM: A server where Plico saves the Sent copy gets two full MIME builds.
-REASON: Bcc goes between Cc and Subject, and the formatter is private in `:mail`. A single build needs a `MessageBuilder` change.
+REASON: Bcc goes between Cc and Subject, and the formatter is private in `:mail`. A single build needs a `MessageBuilder` change. A message without Bcc has one build since 0.2.16 (FR71).
 
 ## FR7 [minor] [fixed] §7.7 MailActions.searchServerIds
 PROBLEM: In a search of all accounts, one account that failed dropped the hits of the others.
@@ -267,3 +267,76 @@ FIX: `revealBidi` and `revealName`, as for the subject and the sender.
 - Small gain: the body size scan, the Sent copy build (FR6), the CID scan, a long attachment name, the image request count, the Date header parse, the COPYUID split, no-snippet ids, binder reads at push start (FR49), the Starred index (FR46), a lost refresh kick, a server search in the debounce, a live region on banners.
 - DNS to a private address: no small safe fix. Only HTTPS on port 443 with the system certificate check is allowed, and Android 17 blocks LAN connections. A socket wrapper breaks users behind a proxy.
 - COMPRESS over TLS: theoretical. The fix removes compression.
+
+## Third review (after 0.2.15)
+Lens: a report from an external tool with about 100 findings in six areas (push latency, battery, protocol and sync, database, privacy and security, UI). The report gave 10 findings as critical and 25 as high. Each finding was checked against the code, the tests and the decisions in `docs/review` and DESIGN.md. No finding is critical. The fixes of 0.2.16 are FR66 to FR80; the other findings are refuted, decided before, or wait for a device test. The SQL claims were measured on a synthetic database of 100,000 messages (estimates from a Mac). A second reviewer then checked the complete change and found no critical defect; its findings are in FR68, FR70, FR72 and FR73. JVM unit tests, lint, the instrumented tests on an emulator, the debug build and the release build pass. On the owner's phone with 0.2.15 (Android 17, a VPN, battery exemption on), push of a Riseup account was measured: 6 test mails, each with a notification in 4 to 7 s, awake, in forced Doze and in real Doze on battery (estimates from one evening). 0.2.16 itself was not tested on a device.
+
+## FR66 [minor] [fixed] §8.3 AccountSession.nextDueAt
+PROBLEM: An account that polls got no alarm when its poll time was already over, for example after the user made the poll interval shorter. It polled again only at the next wake from another source (app open, network change, another account).
+FIX: `DueTimes.pollAt`: a poll time that is over gets a wake in 1 s. That wake requests the poll, so the alarm does not repeat (`SmallRulesTest` for the time; the chain through the session was checked by reading, it has no JVM harness).
+
+## FR67 [minor] [fixed] §5 FolderDao.observeUnifiedUnread
+PROBLEM: The All inboxes unread count made a list of all inbox memberships at each read. The cost followed the size of the inboxes (about 10 ms for 34,000 inbox rows, estimate).
+FIX: EXISTS for each row of the partial index `message_unread` (about 0.9 ms, estimate). The plan is checked in `MessageDaoTest`.
+
+## FR68 [minor] [fixed] §11.4 Psl.domainsIn, AttachmentSafety.check
+PROBLEM: A character that does not show (soft hyphen, zero-width joiner, variation selector) or a dot of another script hid a domain from the checks: the name "paypal<U+00AD>.com" from another domain got no warning, the same for link text, and "invoice.apk<U+200B>" was not a dangerous extension.
+FIX: `withoutInvisible` removes these characters for the checks only; the dots U+2024 and U+FF0E count as dots (not U+3002: it ends a sentence in Chinese and Japanese text). The name check gets the name as the screen shows it (`revealName`), so a mark that shows as U+FFFD still splits a name (`SenderCheckTest`, `LinkCleanerTest`, `AttachmentSafetyTest`, and `InvisibleTextDeviceTest` for the regex engine of Android).
+
+## FR69 [minor] [fixed] §11.4 HeaderParser
+PROBLEM: A `From` with two addresses showed the first one, and took `dmarc=pass` as it was. A pass for the domain of the second address could make the first one look verified. The behaviour of Gmail for such mail was not checked.
+FIX: With more than one From address a pass is `UNKNOWN`. A fail stays a fail (`HeaderParserTest`). Rows stored before 0.2.16 keep their value.
+
+## FR70 [minor] [fixed] MessageViewModel.save
+PROBLEM: With two attachment downloads for "Save", the second one could end while the picker of the first was open. Its bytes then went into the first file, and the second file was lost.
+FIX: The save event carries its file, and the pending file is set when its picker opens. A save that comes while a picker is open waits for that result: one picker at a time.
+
+## FR71 [minor] [fixed] §7.5 Sender, Drafts.upload
+PROBLEM: The Sent copy was built a second time also without Bcc, where it is the same message (see FR6). An OutOfMemoryError in the build of a draft upload was not an op failure: the op stayed queued and each cycle failed on it.
+FIX: Without Bcc the copy is the wire message (`MessageBuilderTest` shows that the two builds are equal for a message without attachments; `Sender` itself has no JVM test). The upload refuses with the "too large" text, as FR5.
+
+## FR72 [minor] [fixed] §8.3 AccountSession IDLE start
+PROBLEM: The wake lock was released before the server's `+`. A path that died in that moment was found only after the read timeout, which does not count while the CPU sleeps.
+FIX: The lock stays until IDLE has started (65 s at most, a little longer than the read timeout); the first read after `+` releases it. No JVM test: the session has no harness.
+
+## FR73 [minor] [fixed] AccountSession.fail, scheduleSoonWork
+PROBLEM: A reconnect that was asked for stayed set when the connection failed first, so the new connection logged out at once. A timer for work that an Undo removed kept the wake lock for up to 61 s.
+FIX: `fail` clears the flag. `scheduleSoonWork` cancels the old timer first, and the end of a timer signals the loop, so that a loop that waits releases the lock.
+
+## FR74 [minor] [fixed] Settings
+PROBLEM: 13 switches and choices of Settings started with a fixed value and changed to the stored value after the first read. With default settings, "Hide notification content" moved at each open.
+FIX: They start with the stored value, as the other groups.
+
+## FR75 [minor] [fixed] accessibility and names
+PROBLEM: The label, name and signature dialogs had a text field without a name. Drawer entries that are not views (More, Settings, Drafts) said "Not selected". The attachments title of a message was not a heading. The identity dialog did not scroll. An attachment name in Compose showed bidi controls of the sender as they are.
+FIX: The field takes the dialog title as its name; only the open view has a selected state; the title is a heading; the dialog scrolls; `revealBidi` as in the message view. No TalkBack test was made.
+
+## FR76 [minor] [fixed] MailboxScreen rows
+PROBLEM: The open callback of the rows read the row infos, so it was new for each list change and every visible row composed again.
+FIX: The row gives its id and draft state to a callback that does not change.
+
+## FR77 [minor] [fixed] §11.4 one-click unsubscribe
+PROBLEM: The confirmation of a one-click unsubscribe did not name the server that gets the request. The address in `List-Unsubscribe` can be on another host than the sender.
+FIX: The text names the host ("Plico asks the server lists.example.org to remove your address from this list."). No warning when the host is not the sender's: most newsletters use the host of a mail service (`MessageModelsTest`).
+
+## FR78 [minor] [fixed] §7.7 Search on other servers
+PROBLEM: A server search with two words was one `TEXT` key, so the server found only mail with that exact text. The local search finds mail with every word.
+FIX: One `TEXT` key for each word, at most 8 (`SearchTest`). Gmail keeps `X-GM-RAW`.
+
+## FR79 [minor] [fixed] Ops.allMailUids
+PROBLEM: The search by X-GM-MSGID wrote the id as a signed number, but the reader takes it as unsigned. No id of today has bit 63 set, so this had no effect.
+FIX: The id is written unsigned.
+
+## FR80 [minor] [fixed] §9 GmailSync.filterCategories
+PROBLEM: The filter searched the new mail for the categories that notify, 1 to 2 s after the mail came, and made all other mail silent for good. A mail that the Gmail search index did not know yet was then silent too. The delay of the index was not measured; the owner reported missing notifications.
+FIX: The search is for the categories that are off, and only its hits are silent. With a late index the result is a notification too many, not one too few. The search text has the same form as before (`GmailSyncDeviceTest`). Not tested on Gmail: LIVE-TESTS G2.
+
+## Not changed in the third review
+- Refuted against the code: the scroll-to-top call in composition (it is the keep-at-top API, and the comment gives the reason), `m.id IN ()` in search (the present plan is faster for the short prefixes of typing: 37 ms against 57 ms for a 2-character prefix, estimate), the callbacks of a network that is not the default one, `Grants.reliable`, `CHARSET` on IMAP4rev2, `SELECT (CONDSTORE)`, the 60 s wake-lock race of `timers`, three binder calls for each alarm, statement reuse, the FTS merge, missing insets of Scaffold and the top bars, the per-row coroutines.
+- Decided before, and still valid: coalescing of keepalives and polls across accounts (PB13, pinned by `CoalescingTest`), the 24 h interval lock (PB11), the 1 s debounce (PB15), DONE in 20 s, no QRESYNC (PS28), `body_days` as a prefetch window with no pruning, Authentication-Results for Gmail only (PS4), the app lock scope, account discovery, the swipe from Recents (PB6), small folders in a large database (PLICO-PERF-003), FR9, FR46, FR48, FR50.
+- For a device or a live server first: a connect that cannot be stopped, the capped restart of the push service, `prefix=` for FTS (search of 2 characters 34 ms to 1.5 ms, but twice the index size, estimates), the non-CONDSTORE flag range after a server search (with FR9), the keepalive gaps of another network, contact suggestions with a hardware keyboard, the reply bar and a corner cutout, the TalkBack order of the recipient fields, `onTrimMemory`.
+- Small gain, or each form is slower for some data: `needingBodies` with a planner hint (faster for a large folder, slower for a small folder in a large database; both under about 15 ms, estimate), transaction batching of the folder list, LIST merges, reader allocations.
+- A redesign is necessary: streaming of outgoing MIME (the largest gain in memory for a send with large attachments), sends outside the IMAP loop, a native view for plain text (see FR48), a lock that a renewal cannot shorten.
+- Product decisions for the owner: a longer tracker list and more tracking parameters, `prefix=` for FTS.
+- A fix with a cost of its own: a longer wait between failed starts of the push service (push comes back later after a refused start), and `onTrimMemory` for the logo cache (the logos load again at each return to the app).
+

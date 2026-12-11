@@ -148,11 +148,13 @@ fun MessageScreen(messageId: Long, nav: Navigator) {
                     is MessageEvent.OpenUrl -> if (!SystemPages.browser(context, event.url, toast = false)) say(R.string.message_link_no_app)
                     is MessageEvent.OpenFile ->
                         if (!openFile(context, event.file, event.mimeType)) say(R.string.message_no_app_file)
-                    is MessageEvent.SaveFile -> try {
-                        saver.launch(createDocument(event.name, event.mimeType))
-                    } catch (_: ActivityNotFoundException) {
-                        vm.saveTo(null)
-                        say(R.string.message_save_failed)
+                    is MessageEvent.SaveFile -> if (vm.startSave(event)) {
+                        try {
+                            saver.launch(createDocument(event.name, event.mimeType))
+                        } catch (_: ActivityNotFoundException) {
+                            vm.saveTo(null)
+                            say(R.string.message_save_failed)
+                        }
                     }
                     is MessageEvent.Notice -> say(event.text)
                 }
@@ -185,7 +187,7 @@ fun MessageScreen(messageId: Long, nav: Navigator) {
                 onDeleteForever = { confirmDelete = true },
                 onPick = { picker = it },
                 onUnsubscribe = { method ->
-                    if (method == Unsubscribe.OneClick) confirmUnsubscribe = true else vm.unsubscribe(method)
+                    if (method is Unsubscribe.OneClick) confirmUnsubscribe = true else vm.unsubscribe(method)
                 },
                 onToggleColours = { showOriginal = !showOriginal },
                 onSearchSender = { account, address ->
@@ -258,12 +260,12 @@ fun MessageScreen(messageId: Long, nav: Navigator) {
             destructive = true,
         )
     }
-    if (confirmUnsubscribe) {
+    (view?.unsubscribe as? Unsubscribe.OneClick)?.takeIf { confirmUnsubscribe }?.let { method ->
         ConfirmDialog(
             title = stringResource(R.string.message_unsubscribe_title),
-            text = stringResource(R.string.message_unsubscribe_text),
+            text = stringResource(R.string.message_unsubscribe_text, method.host),
             confirmLabel = stringResource(R.string.message_unsubscribe),
-            onConfirm = { vm.unsubscribe(Unsubscribe.OneClick) },
+            onConfirm = { vm.unsubscribe(method) },
             onDismiss = { confirmUnsubscribe = false },
         )
     }
@@ -437,6 +439,7 @@ private fun MessageContent(
             ) {
                 Text(
                     pluralStringResource(R.plurals.message_attachments, view.attachments.size, view.attachments.size),
+                    modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

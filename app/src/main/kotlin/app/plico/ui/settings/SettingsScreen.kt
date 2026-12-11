@@ -178,8 +178,8 @@ private fun SignInClientsGroup(accounts: List<Account>) {
 @Composable
 private fun NotificationsGroup() {
     val prefs = LocalContext.current.app.prefs
-    val hide by rememberPref(true) { hideNotificationContent }
-    val lock by rememberPref(false) { appLock }
+    val hide by rememberPref(prefs.hideNotificationContent) { hideNotificationContent }
+    val lock by rememberPref(prefs.appLock) { appLock }
 
     SettingsGroup(stringResource(R.string.settings_notifications)) {
         // With the app lock on, notifications never show content (DESIGN §9).
@@ -195,14 +195,14 @@ private fun NotificationsGroup() {
 @Composable
 private fun PrivacyGroup() {
     val prefs = LocalContext.current.app.prefs
-    val remote by rememberPref(false) { remoteContentDefault }
-    val confirmLinks by rememberPref(true) { confirmLinks }
-    val darkEmail by rememberPref(true) { darkEmail }
-    val lock by rememberPref(false) { appLock }
-    val timeout by rememberPref(0) { appLockTimeoutMinutes }
-    val hideInRecents by rememberPref(true) { hideInRecents }
-    val blockScreenshots by rememberPref(false) { blockScreenshots }
-    val incognito by rememberPref(true) { incognitoKeyboard }
+    val remote by rememberPref(prefs.remoteContentDefault) { remoteContentDefault }
+    val confirmLinks by rememberPref(prefs.confirmLinks) { confirmLinks }
+    val darkEmail by rememberPref(prefs.darkEmail) { darkEmail }
+    val lock by rememberPref(prefs.appLock) { appLock }
+    val timeout by rememberPref(prefs.appLockTimeoutMinutes) { appLockTimeoutMinutes }
+    val hideInRecents by rememberPref(prefs.hideInRecents) { hideInRecents }
+    val blockScreenshots by rememberPref(prefs.blockScreenshots) { blockScreenshots }
+    val incognito by rememberPref(prefs.incognitoKeyboard) { incognitoKeyboard }
     val canLock = rememberCanLock()
     var choosingTimeout by rememberSaveable { mutableStateOf(false) }
 
@@ -278,9 +278,9 @@ private fun rememberCanLock(): Boolean {
 @Composable
 private fun MailGroup() {
     val prefs = LocalContext.current.app.prefs
-    val swipeStart by rememberPref(Prefs.Swipe.ARCHIVE) { swipeStart }
-    val swipeEnd by rememberPref(Prefs.Swipe.DELETE) { swipeEnd }
-    val undoSeconds by rememberPref(5) { undoSendSeconds }
+    val swipeStart by rememberPref(prefs.swipeStart) { swipeStart }
+    val swipeEnd by rememberPref(prefs.swipeEnd) { swipeEnd }
+    val undoSeconds by rememberPref(prefs.undoSendSeconds) { undoSendSeconds }
     var dialog by rememberSaveable { mutableStateOf<MailDialog?>(null) }
     // A start-to-end swipe goes to the right in left-to-right layouts.
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr

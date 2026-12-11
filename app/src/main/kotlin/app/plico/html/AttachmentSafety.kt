@@ -91,7 +91,8 @@ object AttachmentSafety {
             sniffed != null && (claimed == null || mismatch) -> sniffed
             else -> claimed ?: "application/octet-stream"
         }
-        val parts = name.lowercase().trimEnd('.', ' ').split('.').map(String::trim)
+        // FR68: "invoice.apk<U+200B>" shows as "invoice.apk".
+        val parts = name.withoutInvisible().lowercase().trimEnd('.', ' ').split('.').map(String::trim)
         val extension = if (parts.size > 1) parts.last() else ""
         val inner = if (parts.size > 2) parts[parts.size - 2] else ""
         val warnings = buildSet {

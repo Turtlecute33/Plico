@@ -47,7 +47,9 @@ internal class GmailSync(
 
     /**
      * The category filter (DESIGN.md §9): one `UID SEARCH UID <new> X-GM-RAW "category:a OR category:b"` over the
-     * notification candidates in All Mail; the ones that fail are marked notified before the claim.
+     * notification candidates in All Mail, for the categories that are off; its hits are marked notified before
+     * the claim. The search is for what must stay silent, not for what may notify: the Gmail search index can be
+     * some seconds behind new mail, and a mail that it does not know yet must notify (FR80).
      */
     fun filterCategories() {
         val enabled = CATEGORIES.filter { it in env.accounts.get(env.accountId)?.gmailCategories.orEmpty() }
@@ -56,20 +58,18 @@ internal class GmailSync(
         val since = env.clock() - NotifyRule.MAX_AGE_MS
         val candidates = env.messages.notifyCandidates(env.accountId, since).filter { it.folderId == all.id }
         if (candidates.isEmpty()) return
-        val passing = if (enabled.isEmpty()) {
-            UidSet.EMPTY
-        } else {
-            env.selection.ensure(all.path)
-            env.client.uidSearch(
-                Command.build {
-                    raw("UID")
-                    raw(UidSet.of(candidates.map { it.uid }).toString())
-                    raw("X-GM-RAW")
-                    string(categoryQuery(enabled))
-                },
-            )
-        }
-        env.messages.markNotified(candidates.filter { it.uid !in passing }.map { it.id })
+        // No category is on: nothing notifies, and no search is necessary.
+        if (enabled.isEmpty()) return env.messages.markNotified(candidates.map { it.id })
+        env.selection.ensure(all.path)
+        val silent = env.client.uidSearch(
+            Command.build {
+                raw("UID")
+                raw(UidSet.of(candidates.map { it.uid }).toString())
+                raw("X-GM-RAW")
+                string(categoryQuery(CATEGORIES - enabled.toSet()))
+            },
+        )
+        env.messages.markNotified(candidates.filter { it.uid in silent }.map { it.id })
     }
 
     /**
@@ -154,7 +154,7 @@ internal class GmailSync(
         private const val SIZE_NOTE_KEY = "sync.gmail_size_note."
 
         /** `category:primary OR category:updates`. */
-        fun categoryQuery(enabled: List<String>): String = enabled.joinToString(" OR ") { "category:$it" }
+        fun categoryQuery(categories: List<String>): String = categories.joinToString(" OR ") { "category:$it" }
     }
 }
 

@@ -61,8 +61,12 @@ class Psl(text: String) {
     internal fun site(host: String): String =
         registrableDomain(host) ?: Idn.toAscii(host) ?: host.lowercase()
 
-    /** Registrable domains of the domain names in free text (link text, display names), in order. */
-    internal fun domainsIn(text: String): List<String> = domainLike.findAll(text)
+    /**
+     * Registrable domains of the domain names in free text (link text, display names), in order. Characters that
+     * do not show are ignored, and the one dot leader and the fullwidth full stop count as dots, so that a hidden
+     * character cannot hide a name (FR68).
+     */
+    internal fun domainsIn(text: String): List<String> = domainLike.findAll(text.withoutInvisible().replace(dotLike, "."))
         .mapNotNull { m -> Idn.toAscii(m.value)?.takeIf { !Idn.isIpAddress(it) && hasListedSuffix(it) } }
         .mapNotNull(::registrableDomain)
         .toList()
@@ -93,6 +97,8 @@ class Psl(text: String) {
         private const val ASSET = "public_suffix_list.dat"
         private const val PRIVATE_BEGIN = "===BEGIN PRIVATE DOMAINS==="
         private const val PRIVATE_END = "===END PRIVATE DOMAINS==="
+        // Not U+3002 and U+FF61: they end a sentence in Chinese and Japanese text, with no space after them.
+        private val dotLike = Regex("[\u2024\uFF0E]")
         private val domainLike = Regex("""(?<![\p{L}\p{N}_-])[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+""")
 
         @Volatile

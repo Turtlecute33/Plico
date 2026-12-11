@@ -39,7 +39,7 @@ Make an app password at <https://myaccount.google.com/apppasswords> (needs 2-Ste
 | # | Do this | Expected result |
 |---|---|---|
 | G1 | Add the Gmail account: type the address and select Next. Use the app password. | The "Google account" page opens. The app password works. Inbox, Sent, labels appear. |
-| G2 | Send a mail to Gmail from another account. | Notification in a few seconds (Primary mail only, by default). |
+| G2 | Send a mail to Gmail from another account. | Notification in a few seconds (Primary mail only, by default). A newsletter (Promotions) or a social network mail gives no notification. |
 | G3 | In Gmail on the web, archive a mail that Plico shows in its inbox. | The mail leaves Plico's inbox within about 1 minute. |
 | G4 | In Gmail on the web, star a mail. In Plico, remove the star. | The star is gone in Gmail on the web too. |
 | G5 | Leave the phone with the screen off for 1 hour. Then send a mail to Gmail. | Notification in a few seconds. |

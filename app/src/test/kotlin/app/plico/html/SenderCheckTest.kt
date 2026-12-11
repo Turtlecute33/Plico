@@ -2,6 +2,7 @@ package app.plico.html
 
 import app.plico.R
 import app.plico.data.Auth
+import app.plico.ui.message.revealName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,6 +43,30 @@ class SenderCheckTest {
         assertEquals(listOf(SenderWarning.NAME_HAS_OTHER_DOMAIN), warnings("www.bank.co.uk", "alerts@other.co.uk"))
         assertEquals(listOf(SenderWarning.NAME_HAS_OTHER_DOMAIN), warnings("good.github.io", "x@evil.github.io"))
         assertEquals(emptyList(), warnings("Version 2.0", "x@example.com"))
+    }
+
+    @Test
+    fun hiddenCharactersDoNotHideADomainInTheName() {
+        // Soft hyphen, combining grapheme joiner, zero-width joiner, a tag character: they show as nothing.
+        for (hidden in listOf("\u00AD", "\u034F", "\u200D", "\uDB40\uDC20")) {
+            assertEquals(listOf(SenderWarning.NAME_HAS_OTHER_DOMAIN), warnings("paypal$hidden.com", "x@evil.example"), hidden)
+        }
+        // Dots of other scripts: one dot leader, fullwidth full stop.
+        for (dot in listOf("\u2024", "\uFF0E")) {
+            assertEquals(listOf(SenderWarning.NAME_HAS_OTHER_DOMAIN), warnings("paypal${dot}com", "x@evil.example"), dot)
+        }
+        assertEquals(emptyList(), warnings("Ali\u200Cce", "alice@example.com"))
+        // An unassigned code point that shows as nothing.
+        assertEquals(listOf(SenderWarning.NAME_HAS_OTHER_DOMAIN), warnings("paypal\u2065.com", "x@evil.example"))
+        // The ideographic full stop ends a sentence: this text is no domain name.
+        assertEquals(emptyList(), warnings("\u8BE6\u60C5\u3002\u7F51\u5740", "x@example.com"))
+    }
+
+    @Test
+    fun aMarkThatTheScreenShowsSplitsTheName() {
+        // The screen shows "paypal.com<U+FFFD>support.net" (revealName), so the check must not read "comsupport.net".
+        val shown = revealName("paypal.com\u200Bsupport.net")
+        assertEquals(listOf(SenderWarning.NAME_HAS_OTHER_DOMAIN), warnings(shown, "x@comsupport.net"))
     }
 
     @Test

@@ -15,6 +15,13 @@ object DueTimes {
     fun min(times: Iterable<Long?>): Long? = times.filterNotNull().minOrNull()
 
     /**
+     * When a polling account needs its next wake: [interval] after the [last] poll, but never in the past. A poll
+     * time that is already over (the user made the interval shorter) gets a wake in 1 s; without it no alarm was
+     * armed and the account polled again only at the next wake from another source (FR66).
+     */
+    fun pollAt(now: Long, last: Long, interval: Long): Long = maxOf(last + interval, now + SECOND_MS)
+
+    /**
      * When to arm the alarm: the earliest of the sessions' [dues], plus a 30-min backstop from [now] while
      * there is no network. Null = no alarm.
      */

@@ -74,6 +74,9 @@ internal object Drafts {
         } catch (_: IOException) {
             // A local file, not the connection: this upload can never work.
             throw OpRefused(store.text(R.string.ops_error_attachment_missing))
+        } catch (_: OutOfMemoryError) {
+            // As FR5: an Error is not an op failure, so without this the op stayed queued and each cycle failed on it.
+            throw OpRefused(store.text(R.string.ops_error_too_large, Ops.formatSize(store, max)))
         }
         Ops.checkAppendSize(ctx, bytes.size)
         val path = mailbox?.path ?: Ops.defaultPath(ctx, DEFAULT_PATH)

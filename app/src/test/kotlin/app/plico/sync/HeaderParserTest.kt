@@ -100,6 +100,17 @@ class HeaderParserTest {
     }
 
     @Test
+    fun aPassDoesNotCountForAFromWithTwoAddresses() {
+        val results = "Authentication-Results: mx.google.com; dmarc=pass header.from=evil.example\n"
+        val two = parse("From: a@bank.example, x@evil.example\n$results\n", gmail = true)
+        assertEquals("a@bank.example", two.fromEmail)
+        assertEquals(Auth.UNKNOWN, two.auth)
+        assertEquals(Auth.PASS, parse("From: x@evil.example\n$results\n", gmail = true).auth)
+        val failed = "From: a@bank.example, x@evil.example\nAuthentication-Results: mx.google.com; dmarc=fail\n\n"
+        assertEquals(Auth.FAIL, parse(failed, gmail = true).auth)
+    }
+
+    @Test
     fun controlCharactersAndMissingHeadersAreSafe() {
         val m = parse("Subject: a\u0007b\nFrom: nobody\n\n")
         assertEquals("a b", m.subject)

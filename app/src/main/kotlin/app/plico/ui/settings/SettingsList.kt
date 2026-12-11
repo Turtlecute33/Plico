@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -323,7 +324,9 @@ internal fun TextFieldDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(focus),
+                            .focusRequester(focus)
+                            // A field without a label gets its name from the dialog title (TalkBack).
+                            .semantics { if (label == null) contentDescription = title },
                         label = label?.let { { Text(it) } },
                         isError = showError && error != null,
                         supportingText = if (showError && error != null) ({ Text(error) }) else null,

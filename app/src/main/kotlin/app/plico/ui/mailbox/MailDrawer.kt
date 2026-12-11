@@ -244,7 +244,8 @@ private fun DrawerEntry(
                 onClick = onClick,
             )
             .semantics {
-                this.selected = selected
+                // Only the open view has a selected state: "Not selected" on Settings or More says nothing.
+                if (selected) this.selected = true
                 if (state.isNotEmpty()) stateDescription = state
             }
             .padding(start = 16.dp, end = 24.dp),

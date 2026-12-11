@@ -1101,8 +1101,10 @@ class AccountSession(...) {
 - All Mail uses §7.2 with `X-GM-MSGID X-GM-LABELS`. A row's membership = source mailbox + label views.
 - **IDLE on INBOX. Fast path** on `Changed`: DONE → SELECT All Mail → new UIDs (step 4) → category
   check → commit → notify → rest of the work → SELECT INBOX → UIDNEXT check → IDLE.
-- Category filter: one search `UID SEARCH UID <new> X-GM-RAW "category:primary OR category:updates"`
-  with the enabled categories (skip when all five are enabled).
+- Category filter: one search `UID SEARCH UID <new> X-GM-RAW "category:social OR category:promotions"`
+  with the categories that are off; its hits do not notify (skip when all five are enabled; no search when
+  none is). The search is for the silent mail, so that a mail that the Gmail search index does not know yet
+  notifies (FR80).
 - **Refresh wakes** also send `STATUS "<All Mail>" (UIDNEXT HIGHESTMODSEQ)`; a change runs the All Mail
   incremental sync (covers skip-inbox labels and changes made on other devices; `push PB16`, `simplicity EM7`).
 - Actions (`protocol PS8`): archive = `-X-GM-LABELS (\Inbox)`; move to label X from view V =
@@ -1204,7 +1206,8 @@ User actions change the DB first, then queue an `op`. Kinds: `flags`, `labels`, 
 
 ### 7.7 Search
 Local first: FTS4 over subject, people, body. "Search on server": Gmail `X-GM-RAW` in All Mail;
-other servers `UID SEARCH TEXT` in the open folder only (INBOX in the unified view). Without ESEARCH the server
+other servers `UID SEARCH TEXT` in the open folder only (INBOX in the unified view), with one `TEXT` key for
+each word of the query (at most 8), so that the server finds mail with every word, as the local search (FR78). Without ESEARCH the server
 search goes in windows of 50,000 UIDs from UIDNEXT down (`UID SEARCH UID a:b TEXT …`; the first window ends at
 `*`, so that mail after an older SELECT is found), until 200 hits are not stored yet or the windows reach UID 1.
 `CHARSET UTF-8` for non-ASCII. Hits not yet local are fetched, newest first, at most 200 per search (headers,
@@ -1493,9 +1496,14 @@ redirects, a blocked hop).
 ### 11.4 Sender checks (`SenderCheck`)
 - Authentication (`privacy PS4`): Gmail only. Parse only the **first** `Authentication-Results` header and use
   it only if its authserv-id is `mx.google.com`: `dmarc=pass` → `auth = 1`; `dmarc=fail`, or `spf=fail` and
-  `dkim=fail` → `auth = 2`. Banner only for `auth = 2`. Other servers (Riseup too): no indicator.
+  `dkim=fail` → `auth = 2`. Banner only for `auth = 2`. Other servers (Riseup too): no indicator. A `From`
+  with more than one address does not get `auth = 1` (FR69, for mail stored from 0.2.16): the pass can be for
+  the domain of an address that is not the shown one.
 - Display name contains an address or a registrable domain different from the sender's; `Reply-To`
-  registrable domain differs; first message from this address (local DB, subtle).
+  registrable domain differs; first message from this address (local DB, subtle). The check gets the name as
+  the screen shows it (`revealName`). The domain search (`Psl.domainsIn`, also for link text) ignores
+  characters that do not show (soft hyphen, zero-width characters, variation selectors) and reads U+2024 and
+  U+FF0E as dots (FR68); the attachment extension check ignores the same characters.
 - "Always show remote content from this sender" and one-click unsubscribe POST: Gmail only when `auth = 1`
   and the message is not in Junk. Other servers (Riseup too): per-sender trust is From-only; the toggle says
   "A sender can be faked"; no one-click POST (link sheet instead).
@@ -1505,7 +1513,8 @@ redirects, a blocked hop).
   both (`trustedFor`).
 - `ListUnsubscribe` is the one parser of `List-Unsubscribe` for the UI and the POST: the URIs in angle
   brackets, else the comma-separated values; the first https (else http) page and the first mailto with an
-  address. One-click needs an https URI and `List-Unsubscribe-Post`; the POST re-checks the trust rule.
+  address. One-click needs an https URI and `List-Unsubscribe-Post`; the POST re-checks the trust rule. The
+  confirmation names the host that gets the POST (FR77).
 
 ### 11.5 Attachments
 - Path from `Files` (never the sender's name). Open: `FileProvider` (exported=false,

@@ -214,8 +214,8 @@ fun remoteBar(
 
 /** How Unsubscribe works for a message (DESIGN §11.4, §13). */
 sealed interface Unsubscribe {
-    /** RFC 8058 POST through MailActions.unsubscribeOneClick, after a confirmation. */
-    data object OneClick : Unsubscribe
+    /** RFC 8058 POST through MailActions.unsubscribeOneClick, after a confirmation that names [host] (FR77). */
+    data class OneClick(val host: String) : Unsubscribe
 
     /** A prefilled draft to the list address. */
     data class Mail(val mailto: Mailto) : Unsubscribe
@@ -230,8 +230,9 @@ sealed interface Unsubscribe {
  */
 fun unsubscribeOf(header: String?, post: Boolean, trust: SenderTrust): Unsubscribe? {
     val methods = ListUnsubscribe.parse(header) ?: return null
+    val oneClickHost = methods.oneClickHost
     return when {
-        post && trust.oneClickUnsubscribe && methods.oneClick != null -> Unsubscribe.OneClick
+        post && trust.oneClickUnsubscribe && oneClickHost != null -> Unsubscribe.OneClick(oneClickHost)
         methods.mail != null -> Unsubscribe.Mail(methods.mail)
         methods.web != null -> Unsubscribe.Web(methods.web)
         else -> null

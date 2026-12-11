@@ -49,7 +49,8 @@ class SenderCheck(private val psl: Psl) {
     /**
      * Warnings in display order, most serious first.
      *
-     * @param fromName decoded display name of From, empty when none.
+     * @param fromName the display name of From as the UI shows it (`revealName`: a mark that the UI shows as
+     *   U+FFFD must split a name here too, FR68); empty when none.
      * @param replyTo the decoded Reply-To value (`message.reply_to`), empty when none.
      * @param auth the stored [Auth] value; only [Auth.FAIL] warns.
      * @param firstContact true when the local database has no earlier message from [fromEmail].

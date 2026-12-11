@@ -12,6 +12,9 @@ data class ListUnsubscribe(val web: String?, val mail: Mailto?) {
      */
     val oneClick: String? get() = web?.takeIf { HostRules.fetchable(it, blockTrackers = false) != null }
 
+    /** The host that the one-click POST goes to, for the confirmation; null without [oneClick]. */
+    val oneClickHost: String? get() = web?.let { HostRules.fetchable(it, blockTrackers = false)?.host?.lowercase() }
+
     companion object {
         private val BRACKETED = Regex("<([^<>]*)>")
         private const val HTTPS = "https://"
